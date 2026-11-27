@@ -239,6 +239,10 @@ void INPUT_GameCubeMapSet(uint16_t pad_buttons, uint32_t button);
  * (0-3) out of the button masks. 0 restores them. */
 void INPUT_IgnoreWiimoteButtons(int chan, uint32_t buttons);
 
+/* libwiiinput's Wii Remote power-button presses (bit = channel). Always 0
+ * here: the Wii U's system keeps that button for itself. */
+uint32_t INPUT_WiimotePowerPressed(void);
+
 /* ---- GameCube controller adapter (WUP-028) ---- */
 typedef struct {
     uint16_t buttons;              /* INPUT_GC_* */

@@ -207,6 +207,12 @@ void INPUT_IgnoreWiimoteButtons(int chan, uint32_t buttons)
         wiimote_ignored[chan] = buttons & 0xFFFF;
 }
 
+/* The Wii U's system takes a Wii Remote's power button for itself. */
+uint32_t INPUT_WiimotePowerPressed(void)
+{
+    return 0;
+}
+
 /* GameCube pad bit -> WPAD_BUTTON_* (remappable). */
 static uint32_t gc_map[16];
 static bool gc_map_ready;
