@@ -249,3 +249,11 @@ AGPL-3.0, see `LICENSE`, like libwiiinput. The files taken from RiftWii through 
 GPL-3.0-or-later, which combines with the AGPL-3.0. The controller layouts in
 `libinput_hidpads_data.c` are Nintendont's (FIX94 and contributors,
 <https://github.com/FIX94/Nintendont>), used with its developers' permission.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
