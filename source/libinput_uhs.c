@@ -522,8 +522,10 @@ void uhsx_string(uhsx_dev *d, uint8_t index, char *out, uint32_t size)
     uint8_t s[64];
     uint32_t n = 0;
 
+    if (!out || !size)
+        return;
     out[0] = 0;
-    if (!index || !size || uhsx_ctrl(d, 0x80, 6, (uint16_t)(0x0300 | index), 0x0409, sizeof(s), s) < 2 || s[1] != 3)
+    if (!index || uhsx_ctrl(d, 0x80, 6, (uint16_t)(0x0300 | index), 0x0409, sizeof(s), s) < 2 || s[1] != 3)
         return;
     for (uint32_t i = 2; i + 1 < s[0] && i + 1 < sizeof(s) && n + 1 < size; i += 2)
         out[n++] = (s[i + 1] || s[i] < 0x20 || s[i] > 0x7E) ? '?' : (char)s[i];

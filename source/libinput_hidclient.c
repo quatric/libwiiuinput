@@ -434,7 +434,11 @@ static bool generic_build(const hidp_desc *d, generic_map *g, char *summary, siz
 static int8_t g_axis(const hidp_field *f, const uint8_t *data, uint32_t len, bool flip)
 {
     float lo = (float)f->logical_min, hi = (float)f->logical_max;
-    float v = ((float)hidp_get(f, data, len) - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f) * 127.0f;
+    float v;
+
+    if (hi <= lo)
+        return 0;
+    v = ((float)hidp_get(f, data, len) - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f) * 127.0f;
     if (flip)
         v = -v;
     if (v > 127.0f) v = 127.0f;
@@ -446,6 +450,9 @@ static uint8_t g_trigger(const hidp_field *f, const uint8_t *data, uint32_t len)
 {
     int32_t v = hidp_get(f, data, len) - f->logical_min;
     int32_t r = f->logical_max - f->logical_min;
+
+    if (r <= 0)
+        return 0;
     v = v * 255 / r;
     return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 }
