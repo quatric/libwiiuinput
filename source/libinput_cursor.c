@@ -14,10 +14,22 @@ static int clamp(int v, int lo, int hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-void     INPUT_SetCursorMode(uint32_t m) { modes = m; }
-uint32_t INPUT_GetCursorMode(void)       { return modes; }
-bool     INPUT_CursorActive(void)        { return active; }
-bool     INPUT_CursorMoved(void)         { return moved; }
+void INPUT_SetCursorMode(uint32_t m)
+{
+    modes = m;
+}
+uint32_t INPUT_GetCursorMode(void)
+{
+    return modes;
+}
+bool INPUT_CursorActive(void)
+{
+    return active;
+}
+bool INPUT_CursorMoved(void)
+{
+    return moved;
+}
 
 void INPUT_CursorPosition(int *x, int *y)
 {
@@ -55,8 +67,7 @@ void inpw_cursor_update(void)
         active = true;
         /* Hand over smoothly: the mouse continues from where the pointer is. */
         INPUT_MouseSetPosition(cur_x, cur_y);
-        if (dx || dy)
-            mouse_active = true;
+        if (dx || dy) mouse_active = true;
     } else if ((modes & INPUT_CURSOR_MOUSE) && mouse_active) {
         active = true;
         INPUT_MousePosition(&cur_x, &cur_y);

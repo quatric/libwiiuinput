@@ -6,8 +6,8 @@
 #include <nsyskbd/nsyskbd.h>
 #include "libinput_internal.h"
 
-#define KEY_BYTES (256 / 8)
-#define QUEUE_LEN 64
+#define KEY_BYTES     (256 / 8)
+#define QUEUE_LEN     64
 
 #define BIT_GET(a, k) ((a)[(k) >> 3] & (1 << ((k) & 7)))
 #define BIT_SET(a, k) ((a)[(k) >> 3] |= (1 << ((k) & 7)))
@@ -21,10 +21,10 @@ static uint8_t pressed_acc[KEY_BYTES];
 static uint8_t released_acc[KEY_BYTES];
 static input_key_event queue[QUEUE_LEN];
 static int q_head, q_tail;
-static int keyboards;          /* attached channels */
-static uint8_t channel_mask;   /* which channels are attached */
+static int keyboards;        /* attached channels */
+static uint8_t channel_mask; /* which channels are attached */
 static bool caps;
-static volatile bool typed;    /* a key went down: the main thread names the source */
+static volatile bool typed; /* a key went down: the main thread names the source */
 
 /* Snapshot published by inpw_keyboard_update(). */
 static uint8_t held[KEY_BYTES];
@@ -34,7 +34,7 @@ static uint8_t released[KEY_BYTES];
 static uint32_t key_map[256];
 static bool kbd_initialized;
 
-static const char plain[]   = "abcdefghijklmnopqrstuvwxyz1234567890\n\x1b\b\t -=[]\\#;'`,./";
+static const char plain[] = "abcdefghijklmnopqrstuvwxyz1234567890\n\x1b\b\t -=[]\\#;'`,./";
 static const char shifted[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\n\x1b\b\t _+{}|~:\"~<>?";
 
 static uint8_t mods_of(const uint8_t *keys)
@@ -54,18 +54,29 @@ static char key_char(uint8_t code, bool shift)
 
     if (code >= 0x04 && code <= 0x38) {
         c = (shift ? shifted : plain)[code - 0x04];
-        if (code <= 0x1D && caps)
-            c = (c >= 'a' && c <= 'z') ? c - 32 : c + 32;
+        if (code <= 0x1D && caps) c = (c >= 'a' && c <= 'z') ? c - 32 : c + 32;
     } else if (code >= 0x59 && code <= 0x61) {
         c = '1' + (code - 0x59);
     } else {
         switch (code) {
-        case 0x54: c = '/'; break;
-        case 0x55: c = '*'; break;
-        case 0x56: c = '-'; break;
-        case 0x57: c = '+'; break;
-        case 0x62: c = '0'; break;
-        case 0x63: c = '.'; break;
+        case 0x54:
+            c = '/';
+            break;
+        case 0x55:
+            c = '*';
+            break;
+        case 0x56:
+            c = '-';
+            break;
+        case 0x57:
+            c = '+';
+            break;
+        case 0x62:
+            c = '0';
+            break;
+        case 0x63:
+            c = '.';
+            break;
         }
     }
     return (c >= 0x20 && c < 0x7F) ? c : 0;
@@ -90,8 +101,7 @@ static void on_detach(KBDAttachEvent *ev)
     }
     /* Whatever was held is let go. */
     for (int i = 0; i < 256; i++)
-        if (BIT_GET(live, i))
-            BIT_SET(released_acc, i);
+        if (BIT_GET(live, i)) BIT_SET(released_acc, i);
     memset(live, 0, sizeof(live));
     OSUninterruptibleSpinLock_Release(&lock);
 }
@@ -123,8 +133,7 @@ static void on_key(KBDKeyEvent *ev)
             }
         }
     } else {
-        if (BIT_GET(live, k))
-            BIT_SET(released_acc, k);
+        if (BIT_GET(live, k)) BIT_SET(released_acc, k);
         BIT_CLR(live, k);
     }
     OSUninterruptibleSpinLock_Release(&lock);
@@ -159,8 +168,7 @@ static void map_defaults(void)
 
 int32_t inpw_keyboard_init(void)
 {
-    if (kbd_initialized)
-        return 0;
+    if (kbd_initialized) return 0;
 
     OSInitSpinLock(&lock);
     memset(live, 0, sizeof(live));
@@ -177,16 +185,14 @@ int32_t inpw_keyboard_init(void)
 
     /* Fails when the app set the keyboard library up itself: then the
      * keys go to its callbacks, and this side reports no keyboard. */
-    if (KBDSetup(on_attach, on_detach, on_key) != KDB_ERROR_NONE)
-        return -1;
+    if (KBDSetup(on_attach, on_detach, on_key) != KDB_ERROR_NONE) return -1;
     kbd_initialized = true;
     return 0;
 }
 
 void inpw_keyboard_shutdown(void)
 {
-    if (!kbd_initialized)
-        return;
+    if (!kbd_initialized) return;
     KBDTeardown();
     kbd_initialized = false;
     keyboards = 0;
@@ -195,8 +201,7 @@ void inpw_keyboard_shutdown(void)
 
 void inpw_keyboard_update(void)
 {
-    if (!kbd_initialized)
-        return;
+    if (!kbd_initialized) return;
 
     OSUninterruptibleSpinLock_Acquire(&lock);
     memcpy(held, live, sizeof(held));
@@ -217,22 +222,32 @@ bool INPUT_KeyboardConnected(void)
     return kbd_initialized && keyboards > 0;
 }
 
-bool    INPUT_KeyHeld(uint8_t keycode)     { return BIT_GET(held, keycode) != 0; }
-bool    INPUT_KeyPressed(uint8_t keycode)  { return BIT_GET(pressed, keycode) != 0; }
-bool    INPUT_KeyReleased(uint8_t keycode) { return BIT_GET(released, keycode) != 0; }
-uint8_t INPUT_KeyModifiers(void)           { return mods_of(held); }
+bool INPUT_KeyHeld(uint8_t keycode)
+{
+    return BIT_GET(held, keycode) != 0;
+}
+bool INPUT_KeyPressed(uint8_t keycode)
+{
+    return BIT_GET(pressed, keycode) != 0;
+}
+bool INPUT_KeyReleased(uint8_t keycode)
+{
+    return BIT_GET(released, keycode) != 0;
+}
+uint8_t INPUT_KeyModifiers(void)
+{
+    return mods_of(held);
+}
 
 bool INPUT_KeyPop(input_key_event *ev)
 {
     bool ok = false;
 
-    if (!kbd_initialized)
-        return false;
+    if (!kbd_initialized) return false;
 
     OSUninterruptibleSpinLock_Acquire(&lock);
     if (q_tail != q_head) {
-        if (ev)
-            *ev = queue[q_tail];
+        if (ev) *ev = queue[q_tail];
         q_tail = (q_tail + 1) % QUEUE_LEN;
         ok = true;
     }
@@ -252,11 +267,16 @@ static uint32_t pad_map(const uint8_t *keys)
     uint32_t out = 0;
 
     for (int i = 0; i < 256; i++) {
-        if (key_map[i] && BIT_GET(keys, i))
-            out |= key_map[i];
+        if (key_map[i] && BIT_GET(keys, i)) out |= key_map[i];
     }
     return out;
 }
 
-uint32_t INPUT_KeyboardPadHeld(void) { return pad_map(held); }
-uint32_t INPUT_KeyboardPadDown(void) { return pad_map(pressed); }
+uint32_t INPUT_KeyboardPadHeld(void)
+{
+    return pad_map(held);
+}
+uint32_t INPUT_KeyboardPadDown(void)
+{
+    return pad_map(pressed);
+}

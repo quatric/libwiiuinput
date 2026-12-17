@@ -19,7 +19,7 @@
  * after taking its firmware. */
 #define CTRL_TIMEOUT 500000
 #define BULK_TIMEOUT 1000000
-#define EP_PENDING 8
+#define EP_PENDING   8
 #define EP_MAX_BYTES 6400
 #define MAX_PROFILES 16
 
@@ -27,12 +27,15 @@ static UhsHandle uhs __attribute__((aligned(0x40)));
 static UhsConfig uhs_cfg __attribute__((aligned(0x40)));
 static void *uhs_buf;
 static int uhs_users;
-static OSMutex uhs_lock;      /* control bounce buffer, frame bookkeeping */
-static uint8_t *bounce;       /* control and bulk data, 0x40 aligned */
+static OSMutex uhs_lock; /* control bounce buffer, frame bookkeeping */
+static uint8_t *bounce;  /* control and bulk data, 0x40 aligned */
 static UhsInterfaceProfile *profiles;
 static int (*ulog)(const char *fmt, ...);
 
-#define LOG(...) do { if (ulog) ulog(__VA_ARGS__); } while (0)
+#define LOG(...)                                                                                                       \
+    do {                                                                                                               \
+        if (ulog) ulog(__VA_ARGS__);                                                                                   \
+    } while (0)
 
 void *uhsx_alloc(uint32_t size)
 {
@@ -41,8 +44,7 @@ void *uhsx_alloc(uint32_t size)
 
 void uhsx_free(void *p)
 {
-    if (p)
-        MEMFreeToDefaultHeap(p);
+    if (p) MEMFreeToDefaultHeap(p);
 }
 
 uint32_t uhsx_ms(void)
@@ -57,10 +59,8 @@ void uhsx_sleep_ms(uint32_t ms)
 
 int32_t uhsx_init(int (*log)(const char *fmt, ...))
 {
-    if (log)
-        ulog = log;
-    if (uhs_users++)
-        return 0;
+    if (log) ulog = log;
+    if (uhs_users++) return 0;
     OSInitMutex(&uhs_lock);
     uhs_buf = uhsx_alloc(UHS_CONFIG_BUFFER_SIZE);
     bounce = uhsx_alloc(UHSX_CFG_MAX + 64);
@@ -86,12 +86,9 @@ int32_t uhsx_init(int (*log)(const char *fmt, ...))
 
 void uhsx_shutdown(void)
 {
-    if (uhs_users <= 0)
-        return;
-    if (--uhs_users)
-        return;
-    if (uhs.state == UHS_HANDLE_STATE_OPENED)
-        UhsClientClose(&uhs);
+    if (uhs_users <= 0) return;
+    if (--uhs_users) return;
+    if (uhs.state == UHS_HANDLE_STATE_OPENED) UhsClientClose(&uhs);
     uhsx_free(uhs_buf);
     uhsx_free(bounce);
     uhsx_free(profiles);
@@ -114,17 +111,16 @@ void uhsx_list(int (*log)(const char *fmt, ...))
     UhsInterfaceFilter f;
     int n;
 
-    if (!log || uhs_users <= 0)
-        return;
+    if (!log || uhs_users <= 0) return;
     memset(&f, 0, sizeof(f));
     f.match_params = MATCH_ANY;
     n = query(&f);
     log("usb: %d interface(s) offered%s\n", n, n < 0 ? " (query failed)" : "");
     for (int i = 0; i < n; i++) {
         const UhsInterfaceProfile *p = &profiles[i];
-        log("  %04x:%04x if %u class %02x/%02x/%02x, %u endpoint(s)\n", p->dev_desc.idVendor,
-            p->dev_desc.idProduct, p->if_desc.bInterfaceNumber, p->if_desc.bInterfaceClass,
-            p->if_desc.bInterfaceSubClass, p->if_desc.bInterfaceProtocol, p->if_desc.bNumEndpoints);
+        log("  %04x:%04x if %u class %02x/%02x/%02x, %u endpoint(s)\n", p->dev_desc.idVendor, p->dev_desc.idProduct,
+            p->if_desc.bInterfaceNumber, p->if_desc.bInterfaceClass, p->if_desc.bInterfaceSubClass,
+            p->if_desc.bInterfaceProtocol, p->if_desc.bNumEndpoints);
     }
 }
 
@@ -147,8 +143,7 @@ int32_t uhsx_open(uhsx_dev *d, uint16_t vid, uint16_t pid, uint8_t if_class)
     uint16_t dv, dp;
 
     memset(d, 0, sizeof(*d));
-    if (uhs_users <= 0)
-        return -1;
+    if (uhs_users <= 0) return -1;
     memset(&f, 0, sizeof(f));
     if (vid) {
         f.match_params = MATCH_DEV_VID | MATCH_DEV_PID;
@@ -161,15 +156,13 @@ int32_t uhsx_open(uhsx_dev *d, uint16_t vid, uint16_t pid, uint8_t if_class)
         f.match_params = MATCH_ANY;
     }
     n = query(&f);
-    if (n <= 0)
-        return -1;
+    if (n <= 0) return -1;
     /* The interfaces of the first device found. */
     dv = profiles[0].dev_desc.idVendor;
     dp = profiles[0].dev_desc.idProduct;
     for (int i = 0; i < n && d->nif < UHSX_MAX_IFACES; i++) {
         const UhsInterfaceProfile *p = &profiles[i];
-        if (p->dev_desc.idVendor != dv || p->dev_desc.idProduct != dp)
-            continue;
+        if (p->dev_desc.idVendor != dv || p->dev_desc.idProduct != dp) continue;
         UHSStatus st = UhsAcquireInterface(&uhs, p->if_handle, NULL, lost);
         if (st != UHS_STATUS_OK) {
             LOG("usb: interface %u could not be acquired (%08x)\n", p->if_desc.bInterfaceNumber, (unsigned)st);
@@ -181,8 +174,7 @@ int32_t uhsx_open(uhsx_dev *d, uint16_t vid, uint16_t pid, uint8_t if_class)
         d->if_subclass[d->nif] = p->if_desc.bInterfaceSubClass;
         d->nif++;
     }
-    if (!d->nif)
-        return -1;
+    if (!d->nif) return -1;
     d->open = true;
 
     /* The descriptors as the device sends them, little-endian. */
@@ -208,21 +200,17 @@ int32_t uhsx_open(uhsx_dev *d, uint16_t vid, uint16_t pid, uint8_t if_class)
         if (!d->cfg_len && uhsx_ctrl(d, 0x80, 6, 0x0200, 0, 9, d->cfg) >= 9) {
             /* by hand: the header, then the whole */
             uint16_t total = le16(d->cfg + 2);
-            if (total > UHSX_CFG_MAX)
-                total = UHSX_CFG_MAX;
-            if (uhsx_ctrl(d, 0x80, 6, 0x0200, 0, total, d->cfg) > 0)
-                d->cfg_len = total;
+            if (total > UHSX_CFG_MAX) total = UHSX_CFG_MAX;
+            if (uhsx_ctrl(d, 0x80, 6, 0x0200, 0, total, d->cfg) > 0) d->cfg_len = total;
         }
     }
-    LOG("usb: %04x:%04x open, %d interface(s), configuration %u bytes\n", d->vid, d->pid, d->nif,
-        (unsigned)d->cfg_len);
+    LOG("usb: %04x:%04x open, %d interface(s), configuration %u bytes\n", d->vid, d->pid, d->nif, (unsigned)d->cfg_len);
     return 0;
 }
 
 void uhsx_close(uhsx_dev *d)
 {
-    if (!d->open)
-        return;
+    if (!d->open) return;
     for (int i = 0; i < d->nif; i++) {
         if (d->ep_enabled[i])
             UhsAdministerEndpoint(&uhs, d->if_handle[i], UHS_ADMIN_EP_DISABLE, d->ep_enabled[i], EP_PENDING,
@@ -236,8 +224,7 @@ void uhsx_close(uhsx_dev *d)
 static int iface_index(uhsx_dev *d, uint8_t iface)
 {
     for (int i = 0; i < d->nif; i++)
-        if (d->if_number[i] == iface)
-            return i;
+        if (d->if_number[i] == iface) return i;
     return -1;
 }
 
@@ -260,18 +247,15 @@ int32_t uhsx_ctrl(uhsx_dev *d, uint8_t type, uint8_t req, uint16_t val, uint16_t
 {
     int32_t ret;
 
-    if (!d->nif || len > UHSX_CFG_MAX)
-        return -1;
+    if (!d->nif || len > UHSX_CFG_MAX) return -1;
     OSLockMutex(&uhs_lock);
     memset(bounce, 0, (len + 0x3F) & ~0x3Fu);
-    if (!(type & 0x80) && len && data)
-        memcpy(bounce, data, len);
+    if (!(type & 0x80) && len && data) memcpy(bounce, data, len);
     DCFlushRange(bounce, (len + 0x3F) & ~0x3Fu);
     ret = (int32_t)UhsSubmitControlRequest(&uhs, d->if_handle[0], bounce, req, type, val, idx, len, CTRL_TIMEOUT);
     if ((type & 0x80) && len && data) {
         DCInvalidateRange(bounce, (len + 0x3F) & ~0x3Fu);
-        if (ret >= 0)
-            memcpy(data, bounce, len);
+        if (ret >= 0) memcpy(data, bounce, len);
     }
     OSUnlockMutex(&uhs_lock);
     return ret;
@@ -283,12 +267,10 @@ int32_t uhsx_endpoint(uhsx_dev *d, uint8_t iface, uint8_t ep, bool on)
     uint32_t mask = (ep & 0x80) ? 1u << ((ep & 0x0F) + 16) : 1u << (ep & 0x0F);
     int32_t ret;
 
-    if (i < 0)
-        return -1;
-    if (on == !!(d->ep_enabled[i] & mask))
-        return 0;
-    ret = (int32_t)UhsAdministerEndpoint(&uhs, d->if_handle[i], on ? UHS_ADMIN_EP_ENABLE : UHS_ADMIN_EP_DISABLE,
-                                         mask, EP_PENDING, EP_MAX_BYTES);
+    if (i < 0) return -1;
+    if (on == !!(d->ep_enabled[i] & mask)) return 0;
+    ret = (int32_t)UhsAdministerEndpoint(&uhs, d->if_handle[i], on ? UHS_ADMIN_EP_ENABLE : UHS_ADMIN_EP_DISABLE, mask,
+                                         EP_PENDING, EP_MAX_BYTES);
     if (ret >= 0) {
         if (on)
             d->ep_enabled[i] |= mask;
@@ -303,8 +285,7 @@ int32_t uhsx_bulk_out(uhsx_dev *d, uint8_t ep, const void *data, uint32_t len)
     int i = ep_index(d, ep);
     int32_t ret;
 
-    if (i < 0 || len > UHSX_CFG_MAX)
-        return -1;
+    if (i < 0 || len > UHSX_CFG_MAX) return -1;
     uhsx_endpoint(d, d->if_number[i], ep, true);
     OSLockMutex(&uhs_lock);
     memcpy(bounce, data, len);
@@ -320,11 +301,9 @@ int32_t uhsx_set_alt(uhsx_dev *d, uint8_t iface, uint8_t alt)
     int i = iface_index(d, iface);
     int32_t ret;
 
-    if (i < 0)
-        return -1;
+    if (i < 0) return -1;
     if (d->ep_enabled[i]) {
-        UhsAdministerEndpoint(&uhs, d->if_handle[i], UHS_ADMIN_EP_DISABLE, d->ep_enabled[i], EP_PENDING,
-                              EP_MAX_BYTES);
+        UhsAdministerEndpoint(&uhs, d->if_handle[i], UHS_ADMIN_EP_DISABLE, d->ep_enabled[i], EP_PENDING, EP_MAX_BYTES);
         d->ep_enabled[i] = 0;
     }
     ret = (int32_t)UhsSetInterface(&uhs, d->if_handle[i], alt);
@@ -375,17 +354,13 @@ static int32_t isoc_at(uhsx_dev *d, int i, uint8_t ep, uint32_t frame, uint32_t 
         rq.packet[k].length = size;
     DCFlushRange(buf, rq.length);
     ret = (int32_t)UhsSubmitIsocRequest(&uhs, d->if_handle[i], ep & 0x0F,
-                                        in ? ENDPOINT_TRANSFER_IN : ENDPOINT_TRANSFER_OUT,
-                                        frame, 0, &rq, TIMEOUT_NONE);
-    if (in)
-        DCInvalidateRange(buf, rq.length);
+                                        in ? ENDPOINT_TRANSFER_IN : ENDPOINT_TRANSFER_OUT, frame, 0, &rq, TIMEOUT_NONE);
+    if (in) DCInvalidateRange(buf, rq.length);
     for (uint32_t k = 0; k < count; k++) {
         bool ok = rq.packet[k].status == 0 || rq.packet[k].status == UHSX_ISOC_SHORT;
         uint32_t n = ok ? rq.packet[k].actual : 0;
-        if (n > size)
-            n = size;
-        if (got)
-            got[k] = (uint16_t)n;
+        if (n > size) n = size;
+        if (got) got[k] = (uint16_t)n;
         bytes += (int32_t)n;
     }
     return ret < 0 ? ret : bytes;
@@ -395,8 +370,7 @@ int32_t uhsx_isoc(uhsx_dev *d, uint8_t ep, uint32_t count, uint32_t size, void *
 {
     int i = ep_index(d, ep);
 
-    if (i < 0 || !count || count > UHSX_ISOC_MAX)
-        return -1;
+    if (i < 0 || !count || count > UHSX_ISOC_MAX) return -1;
     uhsx_endpoint(d, d->if_number[i], ep, true);
     return isoc_at(d, i, ep, next_frame(d, i, ep, count), count, size, buf, got);
 }
@@ -464,11 +438,9 @@ uhsx_stream *uhsx_stream_start(uhsx_dev *d, uint8_t ep, uint32_t count, uint32_t
     uhsx_stream *st;
     int i = ep_index(d, ep);
 
-    if (i < 0 || !count || count > UHSX_ISOC_MAX || !cb)
-        return NULL;
+    if (i < 0 || !count || count > UHSX_ISOC_MAX || !cb) return NULL;
     st = uhsx_alloc(sizeof(*st));
-    if (!st)
-        return NULL;
+    if (!st) return NULL;
     memset(st, 0, sizeof(*st));
     st->d = d;
     st->iface = i;
@@ -489,8 +461,8 @@ uhsx_stream *uhsx_stream_start(uhsx_dev *d, uint8_t ep, uint32_t count, uint32_t
         }
         memset(st->w[k].buf, 0, count * size);
         /* Above the main thread (16): a late transfer is a lost one. */
-        if (!OSCreateThread(&st->w[k].thread, (OSThreadEntryPointFn)stream_worker, k, (char *)st, st->w[k].stack + STREAM_STACK,
-                            STREAM_STACK, 12, OS_THREAD_ATTRIB_AFFINITY_ANY)) {
+        if (!OSCreateThread(&st->w[k].thread, (OSThreadEntryPointFn)stream_worker, k, (char *)st,
+                            st->w[k].stack + STREAM_STACK, STREAM_STACK, 12, OS_THREAD_ATTRIB_AFFINITY_ANY)) {
             uhsx_stream_stop(st);
             return NULL;
         }
@@ -503,8 +475,7 @@ uhsx_stream *uhsx_stream_start(uhsx_dev *d, uint8_t ep, uint32_t count, uint32_t
 
 void uhsx_stream_stop(uhsx_stream *st)
 {
-    if (!st)
-        return;
+    if (!st) return;
     st->running = false;
     for (int k = 0; k < UHSX_STREAM_SLOTS; k++) {
         if (st->w[k].started) {
@@ -522,11 +493,9 @@ void uhsx_string(uhsx_dev *d, uint8_t index, char *out, uint32_t size)
     uint8_t s[64];
     uint32_t n = 0;
 
-    if (!out || !size)
-        return;
+    if (!out || !size) return;
     out[0] = 0;
-    if (!index || uhsx_ctrl(d, 0x80, 6, (uint16_t)(0x0300 | index), 0x0409, sizeof(s), s) < 2 || s[1] != 3)
-        return;
+    if (!index || uhsx_ctrl(d, 0x80, 6, (uint16_t)(0x0300 | index), 0x0409, sizeof(s), s) < 2 || s[1] != 3) return;
     for (uint32_t i = 2; i + 1 < s[0] && i + 1 < sizeof(s) && n + 1 < size; i += 2)
         out[n++] = (s[i + 1] || s[i] < 0x20 || s[i] > 0x7E) ? '?' : (char)s[i];
     out[n] = 0;

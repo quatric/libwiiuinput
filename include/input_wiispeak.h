@@ -18,8 +18,8 @@
 extern "C" {
 #endif
 
-#define WS_VID 0x057E
-#define WS_PID 0x0308
+#define WS_VID        0x057E
+#define WS_PID        0x0308
 
 /* Sampling frequency (SAMPLER_FREQ). */
 #define WS_FREQ_8KHZ  0x0000
@@ -27,13 +27,13 @@ extern "C" {
 #define WS_FREQ_16KHZ 0x0003 /* default */
 
 /* Microphone ADC gain (SAMPLER_GAIN). */
-#define WS_GAIN_00dB 0x0000
-#define WS_GAIN_15dB 0x0001
-#define WS_GAIN_30dB 0x0002
-#define WS_GAIN_36dB 0x0003 /* default */
+#define WS_GAIN_00dB  0x0000
+#define WS_GAIN_15dB  0x0001
+#define WS_GAIN_30dB  0x0002
+#define WS_GAIN_36dB  0x0003 /* default */
 
 /* Errors.  USB-level failures are returned as-is (always negative). */
-#define WS_OK          0
+#define WS_OK         0
 #define WS_ENODEV     -1
 #define WS_EINVAL     -2
 #define WS_ESTATE     -3
@@ -130,12 +130,12 @@ int32_t WS_RawCommand(uint8_t reg, uint16_t arg1, uint16_t arg2, uint16_t *out1,
 #define WS_ISO_PKTSIZE 32
 
 typedef struct {
-	uint32_t in_calls, in_errors, in_samples;
-	uint32_t out_calls, out_errors;
-	int32_t last_in_ret, last_out_ret;
-	uint16_t last_sizes[WS_ISO_PACKETS];
-	int last_layout;
-	uint16_t last_out_sizes[WS_ISO_PACKETS]; /* as sent */
+    uint32_t in_calls, in_errors, in_samples;
+    uint32_t out_calls, out_errors;
+    int32_t last_in_ret, last_out_ret;
+    uint16_t last_sizes[WS_ISO_PACKETS];
+    int last_layout;
+    uint16_t last_out_sizes[WS_ISO_PACKETS]; /* as sent */
 } ws_stats;
 
 void WS_GetStats(ws_stats *out);

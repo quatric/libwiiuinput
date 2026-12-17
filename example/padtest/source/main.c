@@ -38,14 +38,14 @@
 #include <input_wiiu.h>
 
 #define HEAP_TAG 0x50414454 /* 'PADT' */
-#define FONT_X0 50          /* OSScreen's TV text cells: 12 x 24 from (50, 32) */
-#define FONT_Y0 32
-#define CELL_W 12
-#define CELL_H 24
-#define TV_W 1280
-#define TV_H 720
-#define DRC_W 854
-#define DRC_H 480
+#define FONT_X0  50         /* OSScreen's TV text cells: 12 x 24 from (50, 32) */
+#define FONT_Y0  32
+#define CELL_W   12
+#define CELL_H   24
+#define TV_W     1280
+#define TV_H     720
+#define DRC_W    854
+#define DRC_H    480
 
 #define C_BG     0x10141CFF
 #define C_HELD   0x2E8B3AFF
@@ -70,8 +70,7 @@ static uint32_t screen_acquired(void *ctx)
     tv_size = OSScreenGetBufferSizeEx(SCREEN_TV);
     drc_size = OSScreenGetBufferSizeEx(SCREEN_DRC);
     screen_mem = MEMAllocFromFrmHeapEx(heap, tv_size + drc_size, 0x100);
-    if (!screen_mem)
-        return 0;
+    if (!screen_mem) return 0;
     OSScreenSetBufferEx(SCREEN_TV, screen_mem);
     OSScreenSetBufferEx(SCREEN_DRC, (uint8_t *)screen_mem + tv_size);
     OSScreenEnableEx(SCREEN_TV, TRUE);
@@ -83,8 +82,7 @@ static uint32_t screen_acquired(void *ctx)
 static uint32_t screen_released(void *ctx)
 {
     (void)ctx;
-    if (!screen_ready)
-        return 0;
+    if (!screen_ready) return 0;
     screen_ready = false;
     MEMFreeByStateToFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_MEM1), HEAP_TAG);
     screen_mem = NULL;
@@ -96,8 +94,7 @@ static void rect(OSScreenID s, int x0, int y0, int w, int h, uint32_t color)
     int sw = s == SCREEN_TV ? TV_W : DRC_W, sh = s == SCREEN_TV ? TV_H : DRC_H;
     for (int y = y0; y < y0 + h; y++)
         for (int x = x0; x < x0 + w; x++)
-            if (x >= 0 && y >= 0 && x < sw && y < sh)
-                OSScreenPutPixelEx(s, x, y, color);
+            if (x >= 0 && y >= 0 && x < sw && y < sh) OSScreenPutPixelEx(s, x, y, color);
 }
 
 /* A mark at a point given in TV coordinates, on both screens. */
@@ -132,12 +129,14 @@ static void highlight(int row, int col, int len)
 
 /* ---- What is shown -------------------------------------------------------- */
 
-static const struct { uint32_t bit; const char *name; } BUTTONS[] = {
-    { WPAD_BUTTON_A, "A" },      { WPAD_BUTTON_B, "B" },       { WPAD_BUTTON_1, "1" },
-    { WPAD_BUTTON_2, "2" },      { WPAD_BUTTON_MINUS, "-" },   { WPAD_BUTTON_PLUS, "+" },
-    { WPAD_BUTTON_HOME, "HOME" }, { WPAD_BUTTON_UP, "UP" },    { WPAD_BUTTON_DOWN, "DOWN" },
-    { WPAD_BUTTON_LEFT, "LEFT" }, { WPAD_BUTTON_RIGHT, "RIGHT" }, { INPUT_BUTTON_Z, "Z" },
-    { INPUT_BUTTON_C, "C" },
+static const struct {
+    uint32_t bit;
+    const char *name;
+} BUTTONS[] = {
+    {WPAD_BUTTON_A, "A"},       {WPAD_BUTTON_B, "B"},       {WPAD_BUTTON_1, "1"},         {WPAD_BUTTON_2, "2"},
+    {WPAD_BUTTON_MINUS, "-"},   {WPAD_BUTTON_PLUS, "+"},    {WPAD_BUTTON_HOME, "HOME"},   {WPAD_BUTTON_UP, "UP"},
+    {WPAD_BUTTON_DOWN, "DOWN"}, {WPAD_BUTTON_LEFT, "LEFT"}, {WPAD_BUTTON_RIGHT, "RIGHT"}, {INPUT_BUTTON_Z, "Z"},
+    {INPUT_BUTTON_C, "C"},
 };
 #define NBUTTONS (int)(sizeof(BUTTONS) / sizeof(BUTTONS[0]))
 
@@ -150,8 +149,7 @@ static void buttons_row(int row, int col, uint32_t held)
     for (int i = 0; i < NBUTTONS; i++) {
         bool on = (held & BUTTONS[i].bit) != 0;
         int len = (int)strlen(BUTTONS[i].name) + 2;
-        if (on)
-            highlight(row, col + at, len);
+        if (on) highlight(row, col + at, len);
         at += snprintf(line + at, sizeof(line) - at, on ? "[%s]" : " %s ", BUTTONS[i].name);
     }
     text(row, col, "%s", line);
@@ -164,8 +162,7 @@ static void held_names(uint32_t held, char *out, size_t size)
 
     out[0] = 0;
     for (int i = 0; i < NBUTTONS && at < size; i++)
-        if (held & BUTTONS[i].bit)
-            at += snprintf(out + at, size - at, "%s ", BUTTONS[i].name);
+        if (held & BUTTONS[i].bit) at += snprintf(out + at, size - at, "%s ", BUTTONS[i].name);
 }
 
 /* What the drivers say: kept in a ring (they call from the system's HID
@@ -197,10 +194,8 @@ static void save_log(void)
     uint32_t end = log_count;
     FILE *f;
 
-    if (log_saved == end)
-        return;
-    if (end - log_saved > LOG_LINES)
-        log_saved = end - LOG_LINES;
+    if (log_saved == end) return;
+    if (end - log_saved > LOG_LINES) log_saved = end - LOG_LINES;
     f = fopen("fs:/vol/external01/padtest.log", log_saved ? "a" : "w");
     if (!f) {
         log_saved = end;
@@ -215,8 +210,8 @@ static void save_log(void)
 static void usb_line(const input_usb_device *u, char *out, size_t size)
 {
     size_t at = (size_t)snprintf(out, size, "USB %04x:%04x if%u %u/%u %2uB %-18.18s rep %lu/%lu", u->vid, u->pid,
-                                 u->interface, u->subclass, u->protocol, u->max_rx, u->what,
-                                 (unsigned long)u->decoded, (unsigned long)u->reports);
+                                 u->interface, u->subclass, u->protocol, u->max_rx, u->what, (unsigned long)u->decoded,
+                                 (unsigned long)u->reports);
     for (int i = 0; i < u->last_len && i < 12 && at + 4 < size; i++)
         at += (size_t)snprintf(out + at, size - at, "%s%02x", i ? " " : " | ", u->last[i]);
 }
@@ -232,8 +227,7 @@ static void log_usb(void)
     for (int i = 0; i < n && i < 16; i++) {
         input_usb_device u;
         char line[112];
-        if (!INPUT_USBDeviceGet(i, &u))
-            continue;
+        if (!INPUT_USBDeviceGet(i, &u)) continue;
         if (!strcmp(said[i], u.what) && said_id[i][0] == u.vid && said_id[i][1] == u.pid &&
             said_reports[i] == (u.reports > 0))
             continue;
@@ -259,11 +253,14 @@ static um_info um_dev;
 static uint8_t *ws_firm;
 static uint32_t ws_firm_size;
 
-static bool mic_cancel(void) { return mic_quit; }
+static bool mic_cancel(void)
+{
+    return mic_quit;
+}
 
 static void load_firmware(void)
 {
-    static const char *paths[] = { "fs:/vol/external01/pmic_firm.bin", "fs:/vol/external01/wiiu/pmic_firm.bin" };
+    static const char *paths[] = {"fs:/vol/external01/pmic_firm.bin", "fs:/vol/external01/wiiu/pmic_firm.bin"};
     const uint8_t *built = WS_BuiltinFirmware(&ws_firm_size);
 
     if (built) {
@@ -273,8 +270,7 @@ static void load_firmware(void)
     for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]) && !ws_firm; i++) {
         FILE *f = fopen(paths[i], "rb");
         long n;
-        if (!f)
-            continue;
+        if (!f) continue;
         fseek(f, 0, SEEK_END);
         n = ftell(f);
         fseek(f, 0, SEEK_SET);
@@ -289,8 +285,7 @@ static void load_firmware(void)
         }
         fclose(f);
     }
-    if (!ws_firm)
-        log_print("Wii Speak: no firmware at sd:/pmic_firm.bin\n");
+    if (!ws_firm) log_print("Wii Speak: no firmware at sd:/pmic_firm.bin\n");
 }
 
 static int mic_main(int argc, const char **argv)
@@ -345,14 +340,10 @@ static void mic_stop(void)
     int r;
 
     mic_quit = true;
-    if (mic_running)
-        OSJoinThread(&mic_thread, &r);
-    if (dm_ok)
-        DM_Close();
-    if (um_ok)
-        UM_Close();
-    if (ws_ok)
-        WS_Close();
+    if (mic_running) OSJoinThread(&mic_thread, &r);
+    if (dm_ok) DM_Close();
+    if (um_ok) UM_Close();
+    if (ws_ok) WS_Close();
 }
 
 /* Each mic's loudest sample in the last tenth of a second or so. */
@@ -367,15 +358,13 @@ static void take_mics(void)
 
     for (int m = 0; m < 3; m++) {
         bool on = m == 0 ? dm_ok : m == 1 ? um_ok : ws_ok;
-        if (!on)
-            continue;
+        if (!on) continue;
         peak = mic_peak[m] * 7 / 8; /* falls back slowly */
         do {
             n = m == 0 ? DM_Read(buf, 4096) : m == 1 ? UM_Read(buf, 4096) : WS_Read(buf, 4096);
             for (uint32_t i = 0; i < n; i++) {
                 int a = buf[i] < 0 ? -buf[i] : buf[i];
-                if (a > peak)
-                    peak = a;
+                if (a > peak) peak = a;
             }
             mic_total[m] += n;
         } while (n == 4096);
@@ -401,15 +390,22 @@ static void mic_row(int row)
     if (ws_ok)
         snprintf(wss, sizeof(wss), "%s %lu", ws, (unsigned long)mic_total[2]);
     else
-        snprintf(wss, sizeof(wss), "%s", ws_booting ? "booting..." : !ws_firm ? "no firmware" :
-                 ws_result == WS_ENODEV ? "none" : ws_result == 1 ? "-" : "failed");
-    text(row, 0, "Mics     GamePad %s %lu | USB %s %s | Wii Speak %s",
-         dm_ok ? gp : "none", (unsigned long)mic_total[0], um_ok ? usb : "none", um_ok ? um_dev.name : "", wss);
+        snprintf(wss, sizeof(wss), "%s",
+                 ws_booting               ? "booting..."
+                 : !ws_firm               ? "no firmware"
+                 : ws_result == WS_ENODEV ? "none"
+                 : ws_result == 1         ? "-"
+                                          : "failed");
+    text(row, 0, "Mics     GamePad %s %lu | USB %s %s | Wii Speak %s", dm_ok ? gp : "none", (unsigned long)mic_total[0],
+         um_ok ? usb : "none", um_ok ? um_dev.name : "", wss);
 }
 
 /* Where the pen touched, newest last, in TV coordinates. */
 #define TRAIL 1024
-static struct { int16_t x, y; uint8_t size; } trail[TRAIL];
+static struct {
+    int16_t x, y;
+    uint8_t size;
+} trail[TRAIL];
 static uint32_t trail_count;
 static bool pen_hover;
 static int pen_x, pen_y;
@@ -487,10 +483,10 @@ static void draw(void)
     tb_sample ts_;
     if (TB_GetInfo(&ti)) {
         TB_GetState(&ts_);
-        text(9, 0, "Tablet   %-.24s %s%d,%d p%.2f %s%s%s%s pad %04x", ti.name,
-             ts_.wiimote >= 0 ? "(Wii Remote) " : "", (int)ts_.x, (int)ts_.y, ts_.pressure,
-             ts_.in_range ? "near " : "away ", (ts_.buttons & TB_BUTTON_TIP) ? "TIP " : "",
-             (ts_.buttons & TB_BUTTON_BARREL) ? "B1 " : "", (ts_.buttons & TB_BUTTON_BARREL2) ? "B2 " : "", ts_.pad);
+        text(9, 0, "Tablet   %-.24s %s%d,%d p%.2f %s%s%s%s pad %04x", ti.name, ts_.wiimote >= 0 ? "(Wii Remote) " : "",
+             (int)ts_.x, (int)ts_.y, ts_.pressure, ts_.in_range ? "near " : "away ",
+             (ts_.buttons & TB_BUTTON_TIP) ? "TIP " : "", (ts_.buttons & TB_BUTTON_BARREL) ? "B1 " : "",
+             (ts_.buttons & TB_BUTTON_BARREL2) ? "B2 " : "", ts_.pad);
     } else {
         text(9, 0, "Tablet   none (USB pen tablet, or a uDraw on a Wii Remote)");
     }
@@ -498,16 +494,15 @@ static void draw(void)
     /* What the system reports per Wii Remote channel. */
     for (int ch = 0; ch < 4; ch++) {
         input_remote_debug r;
-        if (!INPUT_RemoteDebug(ch, &r))
-            continue;
+        if (!INPUT_RemoteDebug(ch, &r)) continue;
         if (r.kpad_error == -2 && r.wpad_error != 0) {
             text(10 + ch, 0, "Remote %d -", ch + 1);
             continue;
         }
         char id[24] = "";
         if (r.ext_id_read)
-            snprintf(id, sizeof(id), " id %02x%02x%02x%02x%02x%02x", r.ext_id[0], r.ext_id[1], r.ext_id[2],
-                     r.ext_id[3], r.ext_id[4], r.ext_id[5]);
+            snprintf(id, sizeof(id), " id %02x%02x%02x%02x%02x%02x", r.ext_id[0], r.ext_id[1], r.ext_id[2], r.ext_id[3],
+                     r.ext_id[4], r.ext_id[5]);
         text(10 + ch, 0, "Remote %d KPAD %d n%d ext %02x | WPAD %d ext %02x fmt %02x | cl K%04x W%04x R%04x %c%s%s",
              ch + 1, r.kpad_error, r.kpad_samples, r.kpad_ext & 0xFF, r.wpad_error, r.wpad_ext & 0xFF, r.format & 0xFF,
              (unsigned)r.classic_kpad, (unsigned)r.classic_wpad, (unsigned)r.classic_reg,
@@ -522,15 +517,12 @@ static void draw(void)
         char names[64], bat[16] = " - ";
         INPUT_DeviceGet(i, &d);
         held_names(d.held, names, sizeof(names));
-        if (d.battery >= 0)
-            snprintf(bat, sizeof(bat), "%3d%%", d.battery);
+        if (d.battery >= 0) snprintf(bat, sizeof(bat), "%3d%%", d.battery);
         text(row, 0, "%d %-9s %d %s raw %08x%s%04x L%+.1f%+.1f R%+.1f%+.1f T%.1f/%.1f %s", i + 1, d.name, d.port + 1,
-             bat, (unsigned)d.raw, d.raw_ext ? "+" : " ", (unsigned)(d.raw_ext & 0xFFFF), d.lx, d.ly, d.rx, d.ry,
-             d.lt, d.rt, names);
-        if (d.held)
-            highlight(row, 0, 1);
-        if (d.pointer)
-            mark((int)d.px, (int)d.py, 10, d.kind == INPUT_DEV_GAMEPAD ? C_HELD : C_IR);
+             bat, (unsigned)d.raw, d.raw_ext ? "+" : " ", (unsigned)(d.raw_ext & 0xFFFF), d.lx, d.ly, d.rx, d.ry, d.lt,
+             d.rt, names);
+        if (d.held) highlight(row, 0, 1);
+        if (d.pointer) mark((int)d.px, (int)d.py, 10, d.kind == INPUT_DEV_GAMEPAD ? C_HELD : C_IR);
     }
     /* The last rows take turns: the USB devices, then the log, 4 s each. */
     row = 21;
@@ -557,11 +549,9 @@ static void draw(void)
         uint32_t k = (trail_count - shown + i) % TRAIL;
         dot(trail[k].x, trail[k].y, trail[k].size, C_PEN);
     }
-    if (pen_hover)
-        mark(pen_x, pen_y, 8, C_HOVER);
+    if (pen_hover) mark(pen_x, pen_y, 8, C_HOVER);
 
-    if (cur)
-        mark(cx, cy, 16, C_CURSOR);
+    if (cur) mark(cx, cy, 16, C_CURSOR);
 
     DCFlushRange(screen_mem, tv_size + drc_size);
     OSScreenFlipBuffersEx(SCREEN_TV);
@@ -638,10 +628,8 @@ int main(int argc, char **argv)
             home_since = 0;
         }
 
-        if (screen_ready)
-            draw();
-        if (leaving)
-            break;
+        if (screen_ready) draw();
+        if (leaving) break;
         OSSleepTicks(OSMillisecondsToTicks(16));
     }
 
@@ -654,7 +642,8 @@ int main(int argc, char **argv)
      * Menu, with ProcUI running (as GodModeU does). */
     if (leaving && !launched_from_hbl()) {
         SYSLaunchMenu();
-        while (WHBProcIsRunning()) {}
+        while (WHBProcIsRunning()) {
+        }
     }
     if (screen_ready) {
         OSScreenShutdown();

@@ -28,9 +28,9 @@
 #define CHANNELS     4
 #define RING         64
 #define RING_MASK    (RING - 1)
-#define STALE_MS     250   /* no report for this long: the uDraw has gone */
-#define RETRY_MS     1000  /* a failed ID read is tried again after this */
-#define PRESS_ON     24    /* the nib touches above this and lifts below PRESS_OFF */
+#define STALE_MS     250  /* no report for this long: the uDraw has gone */
+#define RETRY_MS     1000 /* a failed ID read is tried again after this */
+#define PRESS_ON     24   /* the nib touches above this and lifts below PRESS_OFF */
 #define PRESS_OFF    16
 #define MAX_PRESSURE 511
 
@@ -46,7 +46,7 @@ typedef struct {
     int32_t x, y;
 } ud_track;
 
-static const uint8_t udraw_id[6] = { 0xff, 0x00, 0xa4, 0x20, 0x01, 0x12 };
+static const uint8_t udraw_id[6] = {0xff, 0x00, 0xa4, 0x20, 0x01, 0x12};
 
 enum { K_NONE, K_UDRAW, K_CLASSIC };
 
@@ -54,22 +54,20 @@ enum { K_NONE, K_UDRAW, K_CLASSIC };
  * Mini pads: a4 20 at 0xFC, type 01 at 0xFF. 0xFE is the data format. */
 static int ext_kind(const uint8_t id[6])
 {
-    if (memcmp(id, udraw_id, 6) == 0)
-        return K_UDRAW;
-    if (id[2] == 0xa4 && id[3] == 0x20 && id[5] == 0x01)
-        return K_CLASSIC;
+    if (memcmp(id, udraw_id, 6) == 0) return K_UDRAW;
+    if (id[2] == 0xa4 && id[3] == 0x20 && id[5] == 0x01) return K_CLASSIC;
     return K_NONE;
 }
 
 static OSSpinLock lock;
 static bool lock_ready;
 static struct {
-    volatile int pending;      /* U_ID or U_DATA in flight */
-    volatile bool attached;    /* the ID said uDraw or Classic */
-    volatile int kind;         /* K_UDRAW or K_CLASSIC */
-    volatile bool id_done;     /* the ID has been read for this extension */
+    volatile int pending;   /* U_ID or U_DATA in flight */
+    volatile bool attached; /* the ID said uDraw or Classic */
+    volatile int kind;      /* K_UDRAW or K_CLASSIC */
+    volatile bool id_done;  /* the ID has been read for this extension */
     uint32_t id_failed_at;
-    uint8_t ext;               /* the extension type it was read for */
+    uint8_t ext; /* the extension type it was read for */
     uint8_t id[6];
     uint8_t buf[16] __attribute__((aligned(0x40)));
     ud_report ring[RING];
@@ -79,14 +77,19 @@ static struct {
 } ud[CHANNELS];
 
 
-static void lock_take(void) { OSUninterruptibleSpinLock_Acquire(&lock); }
-static void lock_give(void) { OSUninterruptibleSpinLock_Release(&lock); }
+static void lock_take(void)
+{
+    OSUninterruptibleSpinLock_Acquire(&lock);
+}
+static void lock_give(void)
+{
+    OSUninterruptibleSpinLock_Release(&lock);
+}
 
 /* One read finished. */
 static void on_read(WPADChan chan, WPADError status)
 {
-    if ((int)chan < 0 || chan >= CHANNELS)
-        return;
+    if ((int)chan < 0 || chan >= CHANNELS) return;
     lock_take();
     if (ud[chan].pending == U_ID) {
         if (status == WPAD_ERROR_NONE) {
@@ -105,8 +108,7 @@ static void on_read(WPADChan chan, WPADError status)
         uint32_t now = inpw_now_ms();
         if (ud[chan].kind == K_UDRAW) {
             uint32_t next = (ud[chan].head + 1) & RING_MASK;
-            if (next == ud[chan].tail)
-                ud[chan].tail = (ud[chan].tail + 1) & RING_MASK; /* drop the oldest */
+            if (next == ud[chan].tail) ud[chan].tail = (ud[chan].tail + 1) & RING_MASK; /* drop the oldest */
             memcpy(ud[chan].ring[ud[chan].head].b, ud[chan].buf, 8);
             ud[chan].ring[ud[chan].head].time = now;
             ud[chan].head = next;
@@ -123,9 +125,8 @@ static void on_read(WPADChan chan, WPADError status)
  * one). */
 static bool known_ext(uint8_t ext)
 {
-    return ext == WPAD_EXT_CORE || ext == WPAD_EXT_NUNCHUK || ext == WPAD_EXT_MPLUS ||
-           ext == WPAD_EXT_MPLUS_NUNCHUK || ext == WPAD_EXT_PRO_CONTROLLER || ext == WPAD_EXT_BALANCE_BOARD ||
-           ext == WPAD_EXT_DEV_NOT_FOUND;
+    return ext == WPAD_EXT_CORE || ext == WPAD_EXT_NUNCHUK || ext == WPAD_EXT_MPLUS || ext == WPAD_EXT_MPLUS_NUNCHUK ||
+           ext == WPAD_EXT_PRO_CONTROLLER || ext == WPAD_EXT_BALANCE_BOARD || ext == WPAD_EXT_DEV_NOT_FOUND;
 }
 
 void inpw_udraw_update(void)
@@ -138,8 +139,7 @@ void inpw_udraw_update(void)
         WPADExtensionType ext = WPAD_EXT_CORE;
         int want = U_NONE;
 
-        if (WPADProbe((WPADChan)ch, &ext) != WPAD_ERROR_NONE)
-            ext = WPAD_EXT_CORE;
+        if (WPADProbe((WPADChan)ch, &ext) != WPAD_ERROR_NONE) ext = WPAD_EXT_CORE;
 
         lock_take();
         if (ext != ud[ch].ext) {
@@ -160,16 +160,13 @@ void inpw_udraw_update(void)
         }
         lock_give();
 
-        if (want == U_NONE)
-            continue;
+        if (want == U_NONE) continue;
         /* the ID is six bytes; a Classic in format 3 has eight data bytes */
         if (WPADReadExtReg((WPADChan)ch, ud[ch].buf, want == U_DATA && ud[ch].kind == K_CLASSIC ? 8 : 6,
-                           WPAD_PERIPHERAL_SPACE_EXTENSION, want == U_ID ? 0xFA : 0x00,
-                           on_read) != WPAD_ERROR_NONE) {
+                           WPAD_PERIPHERAL_SPACE_EXTENSION, want == U_ID ? 0xFA : 0x00, on_read) != WPAD_ERROR_NONE) {
             lock_take();
             ud[ch].pending = U_NONE;
-            if (want == U_ID)
-                ud[ch].id_failed_at = inpw_now_ms();
+            if (want == U_ID) ud[ch].id_failed_at = inpw_now_ms();
             lock_give();
         }
     }
@@ -198,11 +195,9 @@ bool inpw_extreg_classic(int ch, uint32_t *buttons, float st[4], float tr[2])
     uint16_t bits;
     uint32_t out = 0;
 
-    if (ch < 0 || ch >= CHANNELS || !lock_ready)
-        return false;
+    if (ch < 0 || ch >= CHANNELS || !lock_ready) return false;
     lock_take();
-    if (!ud[ch].attached || ud[ch].kind != K_CLASSIC || !ud[ch].last ||
-        inpw_now_ms() - ud[ch].last > STALE_MS) {
+    if (!ud[ch].attached || ud[ch].kind != K_CLASSIC || !ud[ch].last || inpw_now_ms() - ud[ch].last > STALE_MS) {
         lock_give();
         return false;
     }
@@ -256,8 +251,7 @@ bool inpw_extreg_classic(int ch, uint32_t *buttons, float st[4], float tr[2])
 
 void inpw_udraw_debug(int ch, uint8_t *ext, uint8_t id[6], bool *id_read)
 {
-    if (ch < 0 || ch >= CHANNELS)
-        return;
+    if (ch < 0 || ch >= CHANNELS) return;
     *ext = ud[ch].ext;
     *id_read = ud[ch].id_done;
     memcpy(id, ud[ch].id, 6);
@@ -274,8 +268,7 @@ static bool decode(int chan, const ud_report *r, ud_track *t, tb_sample *s)
     int32_t rx, ry, w = ud_max_x - ud_min_x, h = ud_max_y - ud_min_y;
     uint32_t p;
 
-    if (b[4] != 0xff || (b[5] & 0xf8) != 0xf8)
-        return false;
+    if (b[4] != 0xff || (b[5] & 0xf8) != 0xf8) return false;
     memset(s, 0, sizeof(*s));
     s->wiimote = (int8_t)chan;
     s->time = r->time;
@@ -283,10 +276,8 @@ static bool decode(int chan, const ud_report *r, ud_track *t, tb_sample *s)
     ry = b[1] | (b[2] >> 4) << 8;
     p = b[3] | (b[5] & 0x04) << 6;
     s->in_range = rx != 0xfff && ry != 0xfff;
-    if (!(b[5] & 0x01))
-        s->buttons |= TB_BUTTON_BARREL2;
-    if (!(b[5] & 0x02))
-        s->buttons |= TB_BUTTON_BARREL;
+    if (!(b[5] & 0x01)) s->buttons |= TB_BUTTON_BARREL2;
+    if (!(b[5] & 0x02)) s->buttons |= TB_BUTTON_BARREL;
 
     if (!s->in_range) {
         t->touching = false;
@@ -301,8 +292,7 @@ static bool decode(int chan, const ud_report *r, ud_track *t, tb_sample *s)
         if (s->x > w) s->x = w;
         if (s->y > h) s->y = h;
     }
-    if (t->touching)
-        s->buttons |= TB_BUTTON_TIP;
+    if (t->touching) s->buttons |= TB_BUTTON_TIP;
     s->raw_pressure = p;
     s->pressure = (float)p / MAX_PRESSURE;
     s->nx = (float)s->x / (float)w;
@@ -314,8 +304,7 @@ static bool decode(int chan, const ud_report *r, ud_track *t, tb_sample *s)
 
 bool inpw_udraw_pop(tb_sample *out)
 {
-    if (!lock_ready)
-        return false;
+    if (!lock_ready) return false;
     for (int ch = 0; ch < CHANNELS; ch++) {
         for (;;) {
             ud_report r;
@@ -327,10 +316,8 @@ bool inpw_udraw_pop(tb_sample *out)
                 got = true;
             }
             lock_give();
-            if (!got)
-                break;
-            if (decode(ch, &r, &ud_popped[ch], out))
-                return true;
+            if (!got) break;
+            if (decode(ch, &r, &ud_popped[ch], out)) return true;
         }
     }
     return false;
@@ -341,13 +328,10 @@ bool inpw_udraw_state(tb_sample *out)
     int best = -1;
     ud_report r;
 
-    if (!lock_ready)
-        return false;
+    if (!lock_ready) return false;
     for (int ch = 0; ch < CHANNELS; ch++)
-        if (fresh(ch) && (best < 0 || (int32_t)(ud[ch].last - ud[best].last) > 0))
-            best = ch;
-    if (best < 0)
-        return false;
+        if (fresh(ch) && (best < 0 || (int32_t)(ud[ch].last - ud[best].last) > 0)) best = ch;
+    if (best < 0) return false;
     lock_take();
     r = ud[best].latest;
     lock_give();
@@ -359,10 +343,8 @@ bool inpw_udraw_info(tb_info *info)
     int ch;
 
     for (ch = 0; ch < CHANNELS; ch++)
-        if (fresh(ch))
-            break;
-    if (ch == CHANNELS)
-        return false;
+        if (fresh(ch)) break;
+    if (ch == CHANNELS) return false;
     memset(info, 0, sizeof(*info));
     strcpy(info->name, "uDraw GameTablet");
     info->max_x = ud_max_x - ud_min_x;
@@ -384,8 +366,7 @@ bool TB_UDrawConnected(int wiimote)
 
 void TB_UDrawSetArea(int32_t min_x, int32_t max_x, int32_t min_y, int32_t max_y)
 {
-    if (min_x < 0 || min_y < 0 || max_x > 0xffe || max_y > 0xffe || max_x - min_x < 100 || max_y - min_y < 100)
-        return;
+    if (min_x < 0 || min_y < 0 || max_x > 0xffe || max_y > 0xffe || max_x - min_x < 100 || max_y - min_y < 100) return;
     ud_min_x = min_x;
     ud_max_x = max_x;
     ud_min_y = min_y;
