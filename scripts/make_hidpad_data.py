@@ -15,6 +15,7 @@ Two files with the same IDs: PREFERRED names the one kept.
 
     scripts/make_hidpad_data.py path/to/nintendont-controllers
 """
+
 import pathlib
 import re
 import sys
