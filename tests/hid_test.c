@@ -9,7 +9,13 @@
 
 static int failures;
 
-#define CHECK(cond) do { if (!(cond)) { printf("FAIL line %d: %s\n", __LINE__, #cond); failures++; } } while (0)
+#define CHECK(cond)                                                                                                    \
+    do {                                                                                                               \
+        if (!(cond)) {                                                                                                 \
+            printf("FAIL line %d: %s\n", __LINE__, #cond);                                                             \
+            failures++;                                                                                                \
+        }                                                                                                              \
+    } while (0)
 
 static int parse(const char *text, hidpad_mapping *m, char *error)
 {
@@ -64,10 +70,10 @@ int main(void)
     CHECK(!parse("[x]\nVID=1\nPID=2\nPolltype=1\nBogus=1\n", &m, error) && strstr(error, "Bogus"));
     CHECK(m.vid == 0);
     CHECK(!parse("VID=1\nPID=2\nPolltype=1\nPolltype=1\n", &m, error) && strstr(error, "Repeated"));
-    CHECK(!parse("VID=1\nPID=2\n", &m, error)); /* no Polltype */
-    CHECK(!parse("VID=1\nPID=2\nPolltype=1\nA=5\n", &m, error)); /* a button wants offset and mask */
+    CHECK(!parse("VID=1\nPID=2\n", &m, error));                              /* no Polltype */
+    CHECK(!parse("VID=1\nPID=2\nPolltype=1\nA=5\n", &m, error));             /* a button wants offset and mask */
     CHECK(!parse("VID=1\nPID=2\nPolltype=1\nRumbleDataLen=2\n", &m, error)); /* data without Rumble=1 */
-    CHECK(!parse("[a]\n[b]\nVID=1\nPID=2\nPolltype=1\n", &m, error)); /* two devices */
+    CHECK(!parse("[a]\n[b]\nVID=1\nPID=2\nPolltype=1\n", &m, error));        /* two devices */
     CHECK(parse("# a comment\nVID=0x1\nPID=2 ; here\nPolltype=1\nA=3,01\n", &m, error));
     CHECK(m.vid == 1 && m.pid == 2 && m.report_bytes == 4);
 

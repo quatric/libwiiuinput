@@ -18,10 +18,10 @@
 #include <vpad/input.h>
 
 #define STICK_ACTIVE 0.18f
-#define MAX_DEVICES 16
-#define CORE_BUTTONS (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_DOWN | WPAD_BUTTON_UP | \
-                      WPAD_BUTTON_PLUS | WPAD_BUTTON_2 | WPAD_BUTTON_1 | WPAD_BUTTON_B | WPAD_BUTTON_A | \
-                      WPAD_BUTTON_MINUS | WPAD_BUTTON_HOME)
+#define MAX_DEVICES  16
+#define CORE_BUTTONS                                                                                                   \
+    (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_DOWN | WPAD_BUTTON_UP | WPAD_BUTTON_PLUS | WPAD_BUTTON_2 |     \
+     WPAD_BUTTON_1 | WPAD_BUTTON_B | WPAD_BUTTON_A | WPAD_BUTTON_MINUS | WPAD_BUTTON_HOME)
 
 typedef struct {
     float x, y, mag;
@@ -57,8 +57,8 @@ typedef struct {
 } euro_t;
 
 #define IR_MIN_CUTOFF 0.8f
-#define IR_BETA 0.015f
-#define IR_D_CUTOFF 1.0f
+#define IR_BETA       0.015f
+#define IR_D_CUTOFF   1.0f
 
 static float euro_alpha(float cutoff, float dt)
 {
@@ -70,8 +70,7 @@ static float euro_filter(euro_t *f, float value, float dt)
 {
     float d, cutoff, a;
 
-    if (dt <= 0.0f)
-        dt = 1.0f / 60.0f;
+    if (dt <= 0.0f) dt = 1.0f / 60.0f;
     if (f->first) {
         f->first = false;
         f->x = value;
@@ -140,16 +139,16 @@ static void stick_feed(int which, const char *src, float x, float y)
 static uint32_t map_vpad(uint32_t b)
 {
     uint32_t out = 0;
-    if (b & (VPAD_BUTTON_R | VPAD_BUTTON_ZR | VPAD_BUTTON_PLUS))  out |= WPAD_BUTTON_PLUS;
+    if (b & (VPAD_BUTTON_R | VPAD_BUTTON_ZR | VPAD_BUTTON_PLUS)) out |= WPAD_BUTTON_PLUS;
     if (b & (VPAD_BUTTON_L | VPAD_BUTTON_ZL | VPAD_BUTTON_MINUS)) out |= WPAD_BUTTON_MINUS;
-    if (b & VPAD_BUTTON_A)     out |= WPAD_BUTTON_A;
-    if (b & VPAD_BUTTON_B)     out |= WPAD_BUTTON_B;
-    if (b & VPAD_BUTTON_X)     out |= WPAD_BUTTON_2;
-    if (b & VPAD_BUTTON_Y)     out |= WPAD_BUTTON_1;
-    if (b & VPAD_BUTTON_HOME)  out |= WPAD_BUTTON_HOME;
-    if (b & VPAD_BUTTON_UP)    out |= WPAD_BUTTON_UP;
-    if (b & VPAD_BUTTON_DOWN)  out |= WPAD_BUTTON_DOWN;
-    if (b & VPAD_BUTTON_LEFT)  out |= WPAD_BUTTON_LEFT;
+    if (b & VPAD_BUTTON_A) out |= WPAD_BUTTON_A;
+    if (b & VPAD_BUTTON_B) out |= WPAD_BUTTON_B;
+    if (b & VPAD_BUTTON_X) out |= WPAD_BUTTON_2;
+    if (b & VPAD_BUTTON_Y) out |= WPAD_BUTTON_1;
+    if (b & VPAD_BUTTON_HOME) out |= WPAD_BUTTON_HOME;
+    if (b & VPAD_BUTTON_UP) out |= WPAD_BUTTON_UP;
+    if (b & VPAD_BUTTON_DOWN) out |= WPAD_BUTTON_DOWN;
+    if (b & VPAD_BUTTON_LEFT) out |= WPAD_BUTTON_LEFT;
     if (b & VPAD_BUTTON_RIGHT) out |= WPAD_BUTTON_RIGHT;
     return out;
 }
@@ -157,18 +156,16 @@ static uint32_t map_vpad(uint32_t b)
 static uint32_t map_classic(uint32_t b)
 {
     uint32_t out = 0;
-    if (b & (WPAD_CLASSIC_BUTTON_ZR | WPAD_CLASSIC_BUTTON_R | WPAD_CLASSIC_BUTTON_PLUS))
-        out |= WPAD_BUTTON_PLUS;
-    if (b & (WPAD_CLASSIC_BUTTON_ZL | WPAD_CLASSIC_BUTTON_L | WPAD_CLASSIC_BUTTON_MINUS))
-        out |= WPAD_BUTTON_MINUS;
-    if (b & WPAD_CLASSIC_BUTTON_A)     out |= WPAD_BUTTON_A;
-    if (b & WPAD_CLASSIC_BUTTON_B)     out |= WPAD_BUTTON_B;
-    if (b & WPAD_CLASSIC_BUTTON_X)     out |= WPAD_BUTTON_2;
-    if (b & WPAD_CLASSIC_BUTTON_Y)     out |= WPAD_BUTTON_1;
-    if (b & WPAD_CLASSIC_BUTTON_HOME)  out |= WPAD_BUTTON_HOME;
-    if (b & WPAD_CLASSIC_BUTTON_UP)    out |= WPAD_BUTTON_UP;
-    if (b & WPAD_CLASSIC_BUTTON_DOWN)  out |= WPAD_BUTTON_DOWN;
-    if (b & WPAD_CLASSIC_BUTTON_LEFT)  out |= WPAD_BUTTON_LEFT;
+    if (b & (WPAD_CLASSIC_BUTTON_ZR | WPAD_CLASSIC_BUTTON_R | WPAD_CLASSIC_BUTTON_PLUS)) out |= WPAD_BUTTON_PLUS;
+    if (b & (WPAD_CLASSIC_BUTTON_ZL | WPAD_CLASSIC_BUTTON_L | WPAD_CLASSIC_BUTTON_MINUS)) out |= WPAD_BUTTON_MINUS;
+    if (b & WPAD_CLASSIC_BUTTON_A) out |= WPAD_BUTTON_A;
+    if (b & WPAD_CLASSIC_BUTTON_B) out |= WPAD_BUTTON_B;
+    if (b & WPAD_CLASSIC_BUTTON_X) out |= WPAD_BUTTON_2;
+    if (b & WPAD_CLASSIC_BUTTON_Y) out |= WPAD_BUTTON_1;
+    if (b & WPAD_CLASSIC_BUTTON_HOME) out |= WPAD_BUTTON_HOME;
+    if (b & WPAD_CLASSIC_BUTTON_UP) out |= WPAD_BUTTON_UP;
+    if (b & WPAD_CLASSIC_BUTTON_DOWN) out |= WPAD_BUTTON_DOWN;
+    if (b & WPAD_CLASSIC_BUTTON_LEFT) out |= WPAD_BUTTON_LEFT;
     if (b & WPAD_CLASSIC_BUTTON_RIGHT) out |= WPAD_BUTTON_RIGHT;
     return out;
 }
@@ -176,16 +173,16 @@ static uint32_t map_classic(uint32_t b)
 static uint32_t map_pro(uint32_t b)
 {
     uint32_t out = 0;
-    if (b & (WPAD_PRO_BUTTON_ZR | WPAD_PRO_BUTTON_R | WPAD_PRO_BUTTON_PLUS))  out |= WPAD_BUTTON_PLUS;
+    if (b & (WPAD_PRO_BUTTON_ZR | WPAD_PRO_BUTTON_R | WPAD_PRO_BUTTON_PLUS)) out |= WPAD_BUTTON_PLUS;
     if (b & (WPAD_PRO_BUTTON_ZL | WPAD_PRO_BUTTON_L | WPAD_PRO_BUTTON_MINUS)) out |= WPAD_BUTTON_MINUS;
-    if (b & WPAD_PRO_BUTTON_A)     out |= WPAD_BUTTON_A;
-    if (b & WPAD_PRO_BUTTON_B)     out |= WPAD_BUTTON_B;
-    if (b & WPAD_PRO_BUTTON_X)     out |= WPAD_BUTTON_2;
-    if (b & WPAD_PRO_BUTTON_Y)     out |= WPAD_BUTTON_1;
-    if (b & WPAD_PRO_BUTTON_HOME)  out |= WPAD_BUTTON_HOME;
-    if (b & WPAD_PRO_BUTTON_UP)    out |= WPAD_BUTTON_UP;
-    if (b & WPAD_PRO_BUTTON_DOWN)  out |= WPAD_BUTTON_DOWN;
-    if (b & WPAD_PRO_BUTTON_LEFT)  out |= WPAD_BUTTON_LEFT;
+    if (b & WPAD_PRO_BUTTON_A) out |= WPAD_BUTTON_A;
+    if (b & WPAD_PRO_BUTTON_B) out |= WPAD_BUTTON_B;
+    if (b & WPAD_PRO_BUTTON_X) out |= WPAD_BUTTON_2;
+    if (b & WPAD_PRO_BUTTON_Y) out |= WPAD_BUTTON_1;
+    if (b & WPAD_PRO_BUTTON_HOME) out |= WPAD_BUTTON_HOME;
+    if (b & WPAD_PRO_BUTTON_UP) out |= WPAD_BUTTON_UP;
+    if (b & WPAD_PRO_BUTTON_DOWN) out |= WPAD_BUTTON_DOWN;
+    if (b & WPAD_PRO_BUTTON_LEFT) out |= WPAD_BUTTON_LEFT;
     if (b & WPAD_PRO_BUTTON_RIGHT) out |= WPAD_BUTTON_RIGHT;
     return out;
 }
@@ -203,8 +200,7 @@ static uint32_t wiimote_ignored[4];
 
 void INPUT_IgnoreWiimoteButtons(int chan, uint32_t buttons)
 {
-    if (chan >= 0 && chan < 4)
-        wiimote_ignored[chan] = buttons & 0xFFFF;
+    if (chan >= 0 && chan < 4) wiimote_ignored[chan] = buttons & 0xFFFF;
 }
 
 /* The Wii U's system takes a Wii Remote's power button for itself. */
@@ -220,8 +216,7 @@ static bool gc_map_ready;
 static void gc_map_set_bits(uint32_t pad_buttons, uint32_t button)
 {
     for (int i = 0; i < 16; i++)
-        if (pad_buttons & (1u << i))
-            gc_map[i] = button;
+        if (pad_buttons & (1u << i)) gc_map[i] = button;
 }
 
 static void gc_map_defaults(void)
@@ -249,8 +244,7 @@ void INPUT_GameCubeMapClear(void)
 
 void INPUT_GameCubeMapSet(uint16_t pad_buttons, uint32_t button)
 {
-    if (!gc_map_ready)
-        gc_map_defaults();
+    if (!gc_map_ready) gc_map_defaults();
     gc_map_set_bits(pad_buttons, button);
 }
 
@@ -258,15 +252,16 @@ static uint32_t map_gc(uint32_t b)
 {
     uint32_t out = 0;
 
-    if (!gc_map_ready)
-        gc_map_defaults();
+    if (!gc_map_ready) gc_map_defaults();
     for (int i = 0; i < 16; i++)
-        if (b & (1u << i))
-            out |= gc_map[i];
+        if (b & (1u << i)) out |= gc_map[i];
     return out;
 }
 
-void INPUT_SetTouchButton(uint32_t button) { touch_button = button; }
+void INPUT_SetTouchButton(uint32_t button)
+{
+    touch_button = button;
+}
 
 /* ---- Folding ------------------------------------------------------------- */
 
@@ -274,16 +269,14 @@ static void feed(const char *src, uint32_t held, uint32_t down)
 {
     pads_held |= held;
     pads_down |= down;
-    if (down)
-        inpw_set_source(src);
+    if (down) inpw_set_source(src);
 }
 
 static input_device *dev_add(input_device_kind kind, int port, const char *name, uint32_t held, uint32_t down)
 {
     input_device *d;
 
-    if (device_count >= MAX_DEVICES)
-        return NULL;
+    if (device_count >= MAX_DEVICES) return NULL;
     d = &devices[device_count++];
     memset(d, 0, sizeof(*d));
     d->kind = kind;
@@ -298,8 +291,7 @@ static input_device *dev_add(input_device_kind kind, int port, const char *name,
 /* GamePad battery: 0 is charging, 1..6 empty..full (snes9xgx's reading). */
 static int vpad_battery(uint8_t raw)
 {
-    if (raw == 0)
-        return 100;
+    if (raw == 0) return 100;
     return raw >= 4 ? 100 : raw * 25;
 }
 
@@ -328,8 +320,7 @@ static void read_gamepad(void)
     } else {
         memset(&vcache, 0, sizeof(vcache));
     }
-    if (!vcache.connected)
-        return;
+    if (!vcache.connected) return;
 
     uint32_t hold = vcache.st.hold;
     uint32_t held = map_vpad(hold), down = map_vpad(trig);
@@ -355,8 +346,7 @@ static void read_gamepad(void)
     /* wut spells the field accelorometer or accelerometer by version; it is VPADStatus's member at 0x1C either way */
     const VPADVec3D *a = (const VPADVec3D *)((const char *)&vcache.st + 0x1C);
     float g = sqrtf(a->x * a->x + a->y * a->y + a->z * a->z);
-    if (g > gforce_max)
-        gforce_max = g;
+    if (g > gforce_max) gforce_max = g;
 
     input_device *d = dev_add(INPUT_DEV_GAMEPAD, 0, "GamePad", held, down);
     if (d) {
@@ -390,20 +380,16 @@ static bool wpad_classic(int ch, uint32_t *buttons, float st[4], float tr[2])
 
     /* Only when the report already carries the Classic's bytes: changing
      * the format here would fight KPAD, which sets its own. */
-    if (fmt != WPAD_FMT_CLASSIC && fmt != WPAD_FMT_CLASSIC_ACC && fmt != WPAD_FMT_CLASSIC_ACC_DPD)
-        return false;
+    if (fmt != WPAD_FMT_CLASSIC && fmt != WPAD_FMT_CLASSIC_ACC && fmt != WPAD_FMT_CLASSIC_ACC_DPD) return false;
     memset(&cs, 0, sizeof(cs));
     WPADRead((WPADChan)ch, (WPADStatus *)&cs);
-    if (cs.core.error != WPAD_ERROR_NONE)
-        return false;
+    if (cs.core.error != WPAD_ERROR_NONE) return false;
     *buttons = cs.buttons;
-    int16_t v[4] = { cs.leftStick.x, cs.leftStick.y, cs.rightStick.x, cs.rightStick.y };
+    int16_t v[4] = {cs.leftStick.x, cs.leftStick.y, cs.rightStick.x, cs.rightStick.y};
     for (int i = 0; i < 4; i++) {
         float a = (float)(v[i] < 0 ? -v[i] : v[i]);
-        if (cl_range[ch][i] < 32.0f)
-            cl_range[ch][i] = 32.0f;
-        if (a > cl_range[ch][i])
-            cl_range[ch][i] = a;
+        if (cl_range[ch][i] < 32.0f) cl_range[ch][i] = 32.0f;
+        if (a > cl_range[ch][i]) cl_range[ch][i] = a;
         st[i] = v[i] / cl_range[ch][i];
     }
     tr[0] = cs.leftTrigger / 255.0f;
@@ -433,15 +419,13 @@ static void read_remote(int ch, float dt)
         c->connected = true;
         c->st = st;
         c->battery = WPADGetBatteryLevel((WPADChan)ch) * 25;
-        if (c->battery > 100)
-            c->battery = 100;
+        if (c->battery > 100) c->battery = 100;
 
         if (use_pointer && st.extensionType != WPAD_EXT_PRO_CONTROLLER && st.posValid > 0) {
             /* pos is -1..1 across the screen, y down. */
             float rx = clampf((st.pos.x * 0.5f + 0.5f) * inpw_screen_w, 0, inpw_screen_w - 1);
             float ry = clampf((st.pos.y * 0.5f + 0.5f) * inpw_screen_h, 0, inpw_screen_h - 1);
-            if (!c->ir_valid)
-                c->fx.first = c->fy.first = true; /* snap to a newly found sensor bar */
+            if (!c->ir_valid) c->fx.first = c->fy.first = true; /* snap to a newly found sensor bar */
             c->ir_x = euro_filter(&c->fx, rx, dt);
             c->ir_y = euro_filter(&c->fy, ry, dt);
             c->ir_valid = true;
@@ -508,7 +492,7 @@ static void read_remote(int ch, float dt)
     uint32_t core_d = (s->trigger | (core_raw & ~c->prev_core)) & CORE_BUTTONS & ~wiimote_ignored[ch];
     uint32_t xh = 0, xd = 0, ext_raw = 0;
     const char *name = inpw_udraw_on(ch) ? "uDraw" : "Wiimote";
-    float cl_st[4] = { 0, 0, 0, 0 }, cl_tr[2] = { 0, 0 };
+    float cl_st[4] = {0, 0, 0, 0}, cl_tr[2] = {0, 0};
     bool classic = false, nunchuk = false;
 
     c->prev_core = core_raw;
@@ -536,8 +520,7 @@ static void read_remote(int ch, float dt)
                 dbg->wpad_classic_used = true;
                 ext_raw |= wb;
                 for (int i = 0; i < 4; i++)
-                    if (fabsf(wst[i]) > fabsf(cl_st[i]))
-                        cl_st[i] = wst[i];
+                    if (fabsf(wst[i]) > fabsf(cl_st[i])) cl_st[i] = wst[i];
                 cl_tr[0] = wtr[0] > cl_tr[0] ? wtr[0] : cl_tr[0];
                 cl_tr[1] = wtr[1] > cl_tr[1] ? wtr[1] : cl_tr[1];
                 dbg->classic_from = 'W';
@@ -590,8 +573,7 @@ static void read_remote(int ch, float dt)
     }
 
     float g = sqrtf(s->acc.x * s->acc.x + s->acc.y * s->acc.y + s->acc.z * s->acc.z);
-    if (g > gforce_max)
-        gforce_max = g;
+    if (g > gforce_max) gforce_max = g;
 
     if (d) {
         d->raw = core_raw;
@@ -616,8 +598,7 @@ static void read_remote(int ch, float dt)
 
 bool INPUT_RemoteDebug(int chan, input_remote_debug *out)
 {
-    if (chan < 0 || chan > 3 || !use_kpad)
-        return false;
+    if (chan < 0 || chan > 3 || !use_kpad) return false;
     if (out) {
         *out = rdebug[chan];
         inpw_udraw_debug(chan, &out->udraw_ext, out->ext_id, &out->ext_id_read);
@@ -652,9 +633,8 @@ static uint16_t gcad_previous[4], hid_previous[4];
 
 /* ---- Rumble --------------------------------------------------------------- */
 
-static uint8_t vpad_pattern[15] = {
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
-};
+static uint8_t vpad_pattern[15] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 static void pump_rumble(void)
 {
@@ -684,14 +664,15 @@ static void pump_rumble(void)
     }
 }
 
-int INPUT_DeviceCount(void) { return device_count; }
+int INPUT_DeviceCount(void)
+{
+    return device_count;
+}
 
 bool INPUT_DeviceGet(int index, input_device *out)
 {
-    if (index < 0 || index >= device_count)
-        return false;
-    if (out)
-        *out = devices[index];
+    if (index < 0 || index >= device_count) return false;
+    if (out) *out = devices[index];
     return true;
 }
 
@@ -699,8 +680,7 @@ void INPUT_DeviceRumble(int index, bool on)
 {
     const input_device *d;
 
-    if (index < 0 || index >= device_count)
-        return;
+    if (index < 0 || index >= device_count) return;
     d = &devices[index];
     switch (d->kind) {
     case INPUT_DEV_GAMEPAD:
@@ -730,8 +710,7 @@ int32_t inpw_pads_init(uint32_t flags)
     use_kpad = !(flags & INPUT_INIT_NO_REMOTES);
     use_pointer = !(flags & INPUT_INIT_NO_POINTER);
 
-    if (use_vpad)
-        VPADInit();
+    if (use_vpad) VPADInit();
     if (use_kpad) {
         KPADInit();
         /* The Pro Controller and the Wii Remote both, as snes9xgx enables them. */
@@ -751,16 +730,14 @@ int32_t inpw_pads_init(uint32_t flags)
 
 void inpw_pads_shutdown(void)
 {
-    if (!initialized)
-        return;
+    if (!initialized) return;
     rumble_gamepad = false;
     memset(rumble_wpad, 0, sizeof(rumble_wpad));
     for (int p = 0; p < 4; p++) {
         INPUT_GCAdapterRumble(p, false);
         INPUT_HIDPadRumble(p, false);
     }
-    if (use_vpad)
-        VPADStopMotor(VPAD_CHAN_0);
+    if (use_vpad) VPADStopMotor(VPAD_CHAN_0);
     if (use_kpad)
         for (int ch = 0; ch < 4; ch++)
             WPADControlMotor((WPADChan)ch, FALSE);
@@ -777,14 +754,13 @@ void inpw_pads_update(void)
     last_tick = now;
 
     pads_held = pads_down = 0;
-    sticks[0] = sticks[1] = (stick_t){ 0, 0, 0, 0, 0, "" };
+    sticks[0] = sticks[1] = (stick_t){0, 0, 0, 0, 0, ""};
     pointer_valid = false;
     touch_valid = false;
     gforce_max = 0;
     device_count = 0;
 
-    if (use_vpad)
-        read_gamepad();
+    if (use_vpad) read_gamepad();
     if (use_kpad) {
         inpw_udraw_update();
         for (int ch = 0; ch < 4; ch++)
@@ -810,8 +786,7 @@ void inpw_pads_update(void)
     }
 
     for (int i = 0; i < 2; i++) {
-        if (sticks[i].mag > STICK_ACTIVE)
-            inpw_set_source(sticks[i].src);
+        if (sticks[i].mag > STICK_ACTIVE) inpw_set_source(sticks[i].src);
     }
 
     pump_rumble();
@@ -824,16 +799,30 @@ void inpw_pads_update(void)
     all_prev = all_held;
 }
 
-uint32_t INPUT_PadsHeld(void)    { return pads_held; }
-uint32_t INPUT_PadsDown(void)    { return pads_down; }
-uint32_t INPUT_ButtonsHeld(void) { return all_held; }
-uint32_t INPUT_ButtonsDown(void) { return all_down; }
-uint32_t INPUT_ButtonsUp(void)   { return all_up; }
+uint32_t INPUT_PadsHeld(void)
+{
+    return pads_held;
+}
+uint32_t INPUT_PadsDown(void)
+{
+    return pads_down;
+}
+uint32_t INPUT_ButtonsHeld(void)
+{
+    return all_held;
+}
+uint32_t INPUT_ButtonsDown(void)
+{
+    return all_down;
+}
+uint32_t INPUT_ButtonsUp(void)
+{
+    return all_up;
+}
 
 float INPUT_Stick(int which, float *x, float *y, const char **src)
 {
-    if (which < 0 || which > 1)
-        which = 0;
+    if (which < 0 || which > 1) which = 0;
     if (x) *x = sticks[which].x;
     if (y) *y = sticks[which].y;
     if (src) *src = sticks[which].src ? sticks[which].src : "";
@@ -842,8 +831,7 @@ float INPUT_Stick(int which, float *x, float *y, const char **src)
 
 float INPUT_StickRaw(int which, float *x, float *y, const char **src)
 {
-    if (which < 0 || which > 1)
-        which = 0;
+    if (which < 0 || which > 1) which = 0;
     if (x) *x = sticks[which].raw_x;
     if (y) *y = sticks[which].raw_y;
     if (src) *src = sticks[which].src ? sticks[which].src : "";
@@ -864,4 +852,7 @@ bool INPUT_Touch(int *x, int *y)
     return touch_valid;
 }
 
-float INPUT_Gforce(void) { return gforce_max; }
+float INPUT_Gforce(void)
+{
+    return gforce_max;
+}

@@ -28,11 +28,13 @@ void inpw_mouse_update(void)
     buttons_pressed = (buttons_held & ~prev) | quick;
     buttons_released = (prev | quick) & ~buttons_held;
 
-    if (delta_x || delta_y || delta_wheel || buttons_pressed)
-        inpw_set_source("Mouse");
+    if (delta_x || delta_y || delta_wheel || buttons_pressed) inpw_set_source("Mouse");
 }
 
-bool INPUT_MouseConnected(void) { return connected; }
+bool INPUT_MouseConnected(void)
+{
+    return connected;
+}
 
 void inpw_mouse_set_bounds(int width, int height)
 {
@@ -66,6 +68,15 @@ void INPUT_MouseDelta(int *dx, int *dy, int *wheel)
     if (wheel) *wheel = delta_wheel;
 }
 
-uint8_t INPUT_MouseButtonsHeld(void)     { return buttons_held; }
-uint8_t INPUT_MouseButtonsPressed(void)  { return buttons_pressed; }
-uint8_t INPUT_MouseButtonsReleased(void) { return buttons_released; }
+uint8_t INPUT_MouseButtonsHeld(void)
+{
+    return buttons_held;
+}
+uint8_t INPUT_MouseButtonsPressed(void)
+{
+    return buttons_pressed;
+}
+uint8_t INPUT_MouseButtonsReleased(void)
+{
+    return buttons_released;
+}

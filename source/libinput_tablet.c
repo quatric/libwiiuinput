@@ -23,7 +23,7 @@
 #include "libinput_internal.h"
 
 #define WACOM_VID     0x056A
-#define LEGACY_REPORT 2       /* old Wacom protocol: report 2, mode in feature report 2 */
+#define LEGACY_REPORT 2 /* old Wacom protocol: report 2, mode in feature report 2 */
 #define MAX_IFACES    6
 #define RDESC_MAX     2048
 #define INTR_MAX      64
@@ -47,8 +47,8 @@ typedef struct {
     uint32_t phys;
     uint16_t rx_size;
     int fails;
-    uint8_t *buf;        /* report descriptor, then reports; kept until shutdown */
-    uint8_t *ctl;        /* feature reports, device and string descriptors */
+    uint8_t *buf; /* report descriptor, then reports; kept until shutdown */
+    uint8_t *ctl; /* feature reports, device and string descriptors */
 } tif;
 
 static OSSpinLock lock;
@@ -60,7 +60,7 @@ static tb_info tb_dev;
 static bool tb_opened;
 static hidp_desc tb_desc;
 static hidp_pen tb_pen;
-static hidp_desc probe_desc;   /* only the HID thread probes */
+static hidp_desc probe_desc; /* only the HID thread probes */
 
 static tb_sample tb_state;
 static tb_sample tb_queue[QUEUE];
@@ -71,12 +71,24 @@ static tb_stats tb_st;
 static int (*tb_logger)(const char *fmt, ...);
 #define tb_log(...) (tb_logger ? (void)tb_logger(__VA_ARGS__) : (void)0)
 
-void TB_SetLog(int (*print)(const char *fmt, ...)) { tb_logger = print; }
+void TB_SetLog(int (*print)(const char *fmt, ...))
+{
+    tb_logger = print;
+}
 
-static void lock_take(void) { OSUninterruptibleSpinLock_Acquire(&lock); }
-static void lock_give(void) { OSUninterruptibleSpinLock_Release(&lock); }
+static void lock_take(void)
+{
+    OSUninterruptibleSpinLock_Acquire(&lock);
+}
+static void lock_give(void)
+{
+    OSUninterruptibleSpinLock_Release(&lock);
+}
 
-static void *ctx_of(int i) { return (void *)(uintptr_t)((ifs[i].gen << 4) | (uint32_t)i); }
+static void *ctx_of(int i)
+{
+    return (void *)(uintptr_t)((ifs[i].gen << 4) | (uint32_t)i);
+}
 
 static tif *tif_of(void *ctx, uint32_t handle)
 {
@@ -88,10 +100,19 @@ static tif *tif_of(void *ctx, uint32_t handle)
     return &ifs[i];
 }
 
-static int idx_of(void *ctx) { return (int)((uintptr_t)ctx & 0xF); }
+static int idx_of(void *ctx)
+{
+    return (int)((uintptr_t)ctx & 0xF);
+}
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-static uint16_t be16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
+static uint16_t le16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | (p[1] << 8));
+}
+static uint16_t be16(const uint8_t *p)
+{
+    return (uint16_t)((p[0] << 8) | p[1]);
+}
 
 /* Pen tablet makers: Wacom, Huion and Gaomon, XP-Pen and UGEE, Veikk,
  * UC-Logic, Waltop (libwiiinput's list). */
@@ -100,7 +121,10 @@ bool inpw_tablet_vendor(uint16_t vid)
     return vid == WACOM_VID || vid == 0x256C || vid == 0x28BD || vid == 0x2FEB || vid == 0x5543 || vid == 0x172F;
 }
 
-bool inpw_tablet_running(void) { return running; }
+bool inpw_tablet_running(void)
+{
+    return running;
+}
 
 /* ---- reports (under `lock`) --------------------------------------------- */
 
@@ -115,8 +139,7 @@ static void push(const tb_sample *in)
     else
         tb_state = s;
     next = (tb_head + 1) & QUEUE_MASK;
-    if (next == tb_tail)
-        tb_tail = (tb_tail + 1) & QUEUE_MASK; /* drop the oldest */
+    if (next == tb_tail) tb_tail = (tb_tail + 1) & QUEUE_MASK; /* drop the oldest */
     tb_queue[tb_head] = s;
     tb_head = next;
 }
@@ -133,8 +156,7 @@ static void finish(tb_sample *s)
     if (s->y < 0) s->y = 0;
     if (s->x > tb_dev.max_x) s->x = tb_dev.max_x;
     if (s->y > tb_dev.max_y) s->y = tb_dev.max_y;
-    if (s->raw_pressure > tb_dev.max_pressure)
-        s->raw_pressure = tb_dev.max_pressure;
+    if (s->raw_pressure > tb_dev.max_pressure) s->raw_pressure = tb_dev.max_pressure;
     s->nx = (float)s->x / (float)tb_dev.max_x;
     s->ny = (float)s->y / (float)tb_dev.max_y;
     s->pressure = (float)s->raw_pressure / (float)tb_dev.max_pressure;
@@ -168,8 +190,7 @@ static void legacy_report(const uint8_t *r, uint32_t len)
         /* The range table is a guess; let the pen correct it. */
         if (s.x > tb_dev.max_x) tb_dev.max_x = s.x;
         if (s.y > tb_dev.max_y) tb_dev.max_y = s.y;
-        if (s.raw_pressure > tb_dev.max_pressure)
-            tb_dev.max_pressure = s.raw_pressure > 1023 ? 2047 : 1023;
+        if (s.raw_pressure > tb_dev.max_pressure) tb_dev.max_pressure = s.raw_pressure > 1023 ? 2047 : 1023;
     }
     finish(&s);
     push(&s);
@@ -183,13 +204,11 @@ static void hid_report(const uint8_t *r, uint32_t len)
     tb_sample s = tb_state;
     bool used = false;
 
-    if (len == 0)
-        return;
+    if (len == 0) return;
     s.finger = false;
     for (int i = 0; i < tb_pen.npad; i++) {
         const hidp_field *f = tb_pen.pad[i];
-        if (f->report_id != id)
-            continue;
+        if (f->report_id != id) continue;
         used = true;
         if (hidp_get(f, data, n))
             s.pad |= (uint16_t)(1u << i);
@@ -199,8 +218,7 @@ static void hid_report(const uint8_t *r, uint32_t len)
 
     if (id == tb_pen.report_id) {
         used = true;
-        if (tb_pen.valid && !hidp_get(tb_pen.valid, data, n))
-            return;
+        if (tb_pen.valid && !hidp_get(tb_pen.valid, data, n)) return;
         tb_st.pen_reports++;
         s.x = get(tb_pen.x, data, n) - tb_pen.x->logical_min;
         s.y = get(tb_pen.y, data, n) - tb_pen.y->logical_min;
@@ -210,10 +228,8 @@ static void hid_report(const uint8_t *r, uint32_t len)
         s.buttons = 0;
         if (tb_pen.tip ? get(tb_pen.tip, data, n) || get(tb_pen.eraser, data, n) : s.raw_pressure > 0)
             s.buttons |= TB_BUTTON_TIP;
-        if (get(tb_pen.barrel, data, n))
-            s.buttons |= TB_BUTTON_BARREL;
-        if (get(tb_pen.barrel2, data, n))
-            s.buttons |= TB_BUTTON_BARREL2;
+        if (get(tb_pen.barrel, data, n)) s.buttons |= TB_BUTTON_BARREL;
+        if (get(tb_pen.barrel2, data, n)) s.buttons |= TB_BUTTON_BARREL2;
         s.tilt_x = (int8_t)get(tb_pen.tilt_x, data, n);
         s.tilt_y = (int8_t)get(tb_pen.tilt_y, data, n);
         if (!s.in_range) {
@@ -270,8 +286,7 @@ static void touch_report(const uint8_t *r, uint32_t len, uint16_t pkt)
         for (int i = 0; i < 2; i++) {
             int off = (r[1] & 0x80) ? 8 * i : 9 * i;
             tb_finger *f = &tb_fingers[i];
-            if ((uint32_t)off + 7 > len)
-                break;
+            if ((uint32_t)off + 7 > len) break;
             f->down = (r[off + 3] & 0x80) != 0;
             if (f->down) {
                 f->x = be16(r + off + 3) & 0x7FF;
@@ -289,8 +304,7 @@ static void touch_report(const uint8_t *r, uint32_t len, uint16_t pkt)
         if (f->y > tb_dev.touch_max_y) tb_dev.touch_max_y = f->y;
         f->nx = (float)f->x / (float)(tb_dev.touch_max_x ? tb_dev.touch_max_x : 1);
         f->ny = (float)f->y / (float)(tb_dev.touch_max_y ? tb_dev.touch_max_y : 1);
-        if (f->down && first < 0)
-            first = i;
+        if (f->down && first < 0) first = i;
     }
 
     s.finger = true;
@@ -313,10 +327,8 @@ static void note_error(int32_t ret)
     tb_st.errors++;
     tb_st.last_ret = ret;
     for (int i = 0; i < tb_st.nfirst; i++)
-        if (tb_st.first_err[i] == ret)
-            return;
-    if (tb_st.nfirst < 4)
-        tb_st.first_err[tb_st.nfirst++] = ret;
+        if (tb_st.first_err[i] == ret) return;
+    if (tb_st.nfirst < 4) tb_st.first_err[tb_st.nfirst++] = ret;
 }
 
 /* ---- the HID thread's steps ---------------------------------------------- */
@@ -352,8 +364,7 @@ static void on_read(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t by
         }
     }
     lock_give();
-    if (t && again)
-        arm_read(idx_of(ctx));
+    if (t && again) arm_read(idx_of(ctx));
 }
 
 static void arm_read(int i)
@@ -373,8 +384,7 @@ static void arm_read(int i)
     lock_give();
     if (HIDRead(handle, t->buf, size, on_read, ctx) < 0) {
         lock_take();
-        if (tif_of(ctx, handle))
-            note_error(-1);
+        if (tif_of(ctx, handle)) note_error(-1);
         lock_give();
     }
 }
@@ -390,20 +400,16 @@ static void on_name(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t by
     lock_take();
     t = tif_of(ctx, handle);
     lock_give();
-    if (!t || error < 0 || bytes < 4 || t->ctl[1] != HID_DT_STRING)
-        return;
-    if (t->ctl[0] < bytes)
-        bytes = t->ctl[0];
+    if (!t || error < 0 || bytes < 4 || t->ctl[1] != HID_DT_STRING) return;
+    if (t->ctl[0] < bytes) bytes = t->ctl[0];
     for (uint32_t i = 2; i + 1 < bytes && n + 1 < sizeof(name); i += 2) {
         uint16_t c = le16(t->ctl + i);
-        if (c == 0)
-            break;
+        if (c == 0) break;
         name[n++] = (c >= 0x20 && c < 0x7F) ? (char)c : '?';
     }
     while (n > 0 && name[n - 1] == ' ')
         n--;
-    if (!n)
-        return;
+    if (!n) return;
     name[n] = 0;
     lock_take();
     memcpy(tb_dev.name, name, n + 1);
@@ -419,8 +425,7 @@ static void on_device(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t 
     lock_take();
     t = tif_of(ctx, handle);
     lock_give();
-    if (!t || error < 0 || bytes < 18 || t->ctl[15] == 0)
-        return;
+    if (!t || error < 0 || bytes < 18 || t->ctl[15] == 0) return;
     HIDGetDescriptor(handle, HID_DT_STRING, t->ctl[15], 0x0409, t->ctl, 64, on_name, ctx);
 }
 
@@ -433,11 +438,9 @@ static void on_mode(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t by
     (void)bytes;
     lock_take();
     t = tif_of(ctx, handle);
-    if (t && t->role == R_PEN)
-        tb_st.mode_set = error;
+    if (t && t->role == R_PEN) tb_st.mode_set = error;
     lock_give();
-    if (!t)
-        return;
+    if (!t) return;
     if (t->role == R_PEN) {
         tb_log("  tablet mode: %d\n", (int)error);
         HIDGetDescriptor(handle, HID_DT_DEVICE, 0, 0, t->ctl, 18, on_device, ctx);
@@ -456,8 +459,7 @@ static void switch_mode(int i)
     if (t->role == R_PEN && tb_dev.legacy) {
         t->ctl[0] = LEGACY_REPORT;
         t->ctl[1] = 2;
-        if (HIDSetReport(t->handle, HID_FEATURE, LEGACY_REPORT, t->ctl, 2, on_mode, ctx) >= 0)
-            return;
+        if (HIDSetReport(t->handle, HID_FEATURE, LEGACY_REPORT, t->ctl, 2, on_mode, ctx) >= 0) return;
     } else if (t->role == R_PEN && tb_pen.input_mode) {
         const hidp_field *f = tb_pen.input_mode;
         uint32_t len = hidp_report_bytes(&tb_desc, HIDP_FEATURE, f->report_id);
@@ -466,8 +468,7 @@ static void switch_mode(int i)
             memset(t->ctl, 0, 64);
             t->ctl[0] = f->report_id;
             hidp_put(f, t->ctl + skip, len - skip, 2);
-            if (HIDSetReport(t->handle, HID_FEATURE, f->report_id, t->ctl, len, on_mode, ctx) >= 0)
-                return;
+            if (HIDSetReport(t->handle, HID_FEATURE, f->report_id, t->ctl, len, on_mode, ctx) >= 0) return;
         }
     }
     on_mode(t->handle, 0, NULL, 0, ctx);
@@ -481,11 +482,9 @@ static void on_protocol(uint32_t handle, int32_t error, uint8_t *buffer, uint32_
     (void)bytes;
     lock_take();
     t = tif_of(ctx, handle);
-    if (t && t->role == R_PEN)
-        tb_st.proto_ret = error;
+    if (t && t->role == R_PEN) tb_st.proto_ret = error;
     lock_give();
-    if (t)
-        switch_mode(idx_of(ctx));
+    if (t) switch_mode(idx_of(ctx));
 }
 
 /* Report protocol, in case the interface came up in boot protocol. */
@@ -494,8 +493,7 @@ static void start(int i)
     tif *t = &ifs[i];
     void *ctx = ctx_of(i);
 
-    if (HIDSetProtocol(t->handle, t->iface, 1, on_protocol, ctx) < 0)
-        switch_mode(i);
+    if (HIDSetProtocol(t->handle, t->iface, 1, on_protocol, ctx) < 0) switch_mode(i);
 }
 
 /* A Bamboo's touch interface: its descriptor gives the finger's range,
@@ -511,8 +509,7 @@ static void become_touch(int i, const hidp_desc *d)
     tb_dev.touch_max_y = tb_dev.touch_max_x;
     for (int k = 0; d && k < d->nfields; k++) {
         const hidp_field *f = &d->fields[k];
-        if (f->type != HIDP_INPUT || f->app == HIDP_GD_MOUSE || f->logical_max <= 0)
-            continue;
+        if (f->type != HIDP_INPUT || f->app == HIDP_GD_MOUSE || f->logical_max <= 0) continue;
         if (f->usage == HIDP_GD_X)
             tb_dev.touch_max_x = f->logical_max;
         else if (f->usage == HIDP_GD_Y)
@@ -573,8 +570,7 @@ static void become_pen(int i, bool legacy)
     /* A touch interface of the same tablet that answered first. */
     if (legacy)
         for (int k = 0; k < MAX_IFACES; k++)
-            if (k != i && ifs[k].role == R_CANDIDATE && ifs[k].phys == t->phys)
-                become_touch(k, NULL);
+            if (k != i && ifs[k].role == R_CANDIDATE && ifs[k].phys == t->phys) become_touch(k, NULL);
 }
 
 /* The report descriptor: is this the pen? */
@@ -589,8 +585,7 @@ static void on_rdesc(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t b
     t = tif_of(ctx, handle);
     have_pen = tb_opened;
     lock_give();
-    if (!t)
-        return;
+    if (!t) return;
 
     parsed = error >= 0 && bytes > 0 && hidp_parse(t->buf, bytes > RDESC_MAX ? RDESC_MAX : bytes, &probe_desc);
     if (parsed) {
@@ -598,7 +593,11 @@ static void on_rdesc(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t b
         pen = hidp_find_pen(&probe_desc, &probe_pen);
     }
     tb_log("  tablet %04x:%04x if %u (%u/%u, %u bytes): %s\n", t->vid, t->pid, t->iface, t->subclass, t->protocol,
-           t->rx_size, error < 0 ? "no report descriptor" : !parsed ? "descriptor unreadable" : pen ? "pen" : "no pen");
+           t->rx_size,
+           error < 0 ? "no report descriptor"
+           : !parsed ? "descriptor unreadable"
+           : pen     ? "pen"
+                     : "no pen");
 
     if (pen && !have_pen) {
         become_pen(i, false);
@@ -631,14 +630,12 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
     void *ctx;
 
     (void)c;
-    if (!d)
-        return 0;
+    if (!d) return 0;
     if (event == HID_DEVICE_DETACH) {
         bool ours = false, pen = false;
         lock_take();
         for (int k = 0; k < MAX_IFACES; k++) {
-            if (ifs[k].role == R_NONE || ifs[k].handle != d->handle)
-                continue;
+            if (ifs[k].role == R_NONE || ifs[k].handle != d->handle) continue;
             ours = true;
             pen = ifs[k].role == R_PEN;
             if (ifs[k].role == R_TOUCH) {
@@ -654,19 +651,16 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
             tb_state.wiimote = -1;
         }
         lock_give();
-        if (pen)
-            tb_log("  tablet unplugged\n");
+        if (pen) tb_log("  tablet unplugged\n");
         return ours ? 1 : 0;
     }
 
     /* A tablet maker's device, and not its keyboard (left to the keyboard library). */
-    if (!inpw_tablet_vendor(d->vid) || (d->subClass == 1 && d->protocol == 1))
-        return 0;
+    if (!inpw_tablet_vendor(d->vid) || (d->subClass == 1 && d->protocol == 1)) return 0;
 
     lock_take();
     for (int k = 0; k < MAX_IFACES && i < 0; k++)
-        if (ifs[k].role == R_NONE)
-            i = k;
+        if (ifs[k].role == R_NONE) i = k;
     if (i >= 0) {
         tif *t = &ifs[i];
         uint8_t *buf = t->buf, *ctl = t->ctl;
@@ -684,12 +678,10 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
         t->pid = d->pid;
         t->phys = d->physicalDeviceInst;
         t->rx_size = d->maxPacketSizeRx;
-        if (t->rx_size == 0 || t->rx_size > INTR_MAX)
-            t->rx_size = INTR_MAX;
+        if (t->rx_size == 0 || t->rx_size > INTR_MAX) t->rx_size = INTR_MAX;
     }
     lock_give();
-    if (i < 0)
-        return 0;
+    if (i < 0) return 0;
 
     ctx = ctx_of(i);
     /* The report descriptor, asked of the interface (wIndex). */
@@ -706,16 +698,12 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
 
 int32_t TB_Init(void)
 {
-    if (running)
-        return TB_OK;
+    if (running) return TB_OK;
     OSInitSpinLock(&lock);
     for (int i = 0; i < MAX_IFACES; i++) {
-        if (!ifs[i].buf)
-            ifs[i].buf = memalign(0x40, RDESC_MAX);
-        if (!ifs[i].ctl)
-            ifs[i].ctl = memalign(0x40, 64);
-        if (!ifs[i].buf || !ifs[i].ctl)
-            return TB_ENOMEM;
+        if (!ifs[i].buf) ifs[i].buf = memalign(0x40, RDESC_MAX);
+        if (!ifs[i].ctl) ifs[i].ctl = memalign(0x40, 64);
+        if (!ifs[i].buf || !ifs[i].ctl) return TB_ENOMEM;
         ifs[i].role = R_NONE;
     }
     memset(&tb_state, 0, sizeof(tb_state));
@@ -730,8 +718,7 @@ int32_t TB_Init(void)
     /* Tablets already plugged in are offered from inside HIDAddClient. */
     if (HIDAddClient(&client, on_attach) < 0) {
         running = false;
-        if (hid_setup)
-            HIDTeardown();
+        if (hid_setup) HIDTeardown();
         hid_setup = false;
         return TB_ENODEV;
     }
@@ -740,11 +727,9 @@ int32_t TB_Init(void)
 
 void TB_Shutdown(void)
 {
-    if (!running)
-        return;
+    if (!running) return;
     HIDDelClient(&client);
-    if (hid_setup)
-        HIDTeardown();
+    if (hid_setup) HIDTeardown();
     hid_setup = false;
     lock_take();
     running = false;
@@ -771,8 +756,7 @@ bool TB_GetInfo(tb_info *info)
 {
     tb_info copy;
 
-    if (!tb_opened)
-        return inpw_udraw_info(info ? info : &copy);
+    if (!tb_opened) return inpw_udraw_info(info ? info : &copy);
     if (info) {
         lock_take();
         *info = tb_dev;
@@ -785,8 +769,7 @@ void TB_GetState(tb_sample *out)
 {
     tb_sample ud;
 
-    if (!out)
-        return;
+    if (!out) return;
     if (running) {
         lock_take();
         *out = tb_state;
@@ -795,8 +778,7 @@ void TB_GetState(tb_sample *out)
         memset(out, 0, sizeof(*out));
         out->wiimote = -1;
     }
-    if (inpw_udraw_state(&ud) && (!tb_opened || (int32_t)(ud.time - out->time) > 0))
-        *out = ud;
+    if (inpw_udraw_state(&ud) && (!tb_opened || (int32_t)(ud.time - out->time) > 0)) *out = ud;
 }
 
 bool TB_Pop(tb_sample *out)
@@ -813,10 +795,8 @@ bool TB_Pop(tb_sample *out)
         }
         lock_give();
     }
-    if (!got)
-        got = inpw_udraw_pop(&s);
-    if (got && out)
-        *out = s;
+    if (!got) got = inpw_udraw_pop(&s);
+    if (got && out) *out = s;
     return got;
 }
 
@@ -825,8 +805,7 @@ void TB_ToScreen(const tb_sample *s, int w, int h, int *x, int *y)
     int32_t max_x = tb_dev.max_x, max_y = tb_dev.max_y;
     float aspect, aw, ah;
 
-    if (s && s->wiimote >= 0)
-        inpw_udraw_extent(&max_x, &max_y);
+    if (s && s->wiimote >= 0) inpw_udraw_extent(&max_x, &max_y);
     if (!s || max_x <= 0 || max_y <= 0) {
         if (x) *x = 0;
         if (y) *y = 0;
@@ -847,20 +826,17 @@ uint32_t TB_GetFingers(tb_finger *out, uint32_t max)
 {
     uint32_t n = 0;
 
-    if (!running)
-        return 0;
+    if (!running) return 0;
     lock_take();
     for (int i = 0; i < TB_MAX_FINGERS && n < max; i++)
-        if (tb_fingers[i].down && out)
-            out[n++] = tb_fingers[i];
+        if (tb_fingers[i].down && out) out[n++] = tb_fingers[i];
     lock_give();
     return n;
 }
 
 void TB_GetStats(tb_stats *out)
 {
-    if (!out)
-        return;
+    if (!out) return;
     lock_take();
     *out = tb_st;
     lock_give();
@@ -869,7 +845,14 @@ void TB_GetStats(tb_stats *out)
 #else /* !HAVE_TABLET */
 
 #include "libinput_internal.h"
-bool inpw_tablet_vendor(uint16_t vid) { (void)vid; return false; }
-bool inpw_tablet_running(void) { return false; }
+bool inpw_tablet_vendor(uint16_t vid)
+{
+    (void)vid;
+    return false;
+}
+bool inpw_tablet_running(void)
+{
+    return false;
+}
 
 #endif /* HAVE_TABLET */

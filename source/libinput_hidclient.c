@@ -31,29 +31,29 @@
 #include "libinput_hidparse.h"
 #include "libinput_internal.h"
 
-#define MAX_SLOTS 8
-#define MAX_PADS 4
-#define MAX_USER 8
-#define BUF_BYTES 128           /* HIDPAD_REPORT_MAX */
-#define FAILS_MAX 20            /* reads failing this many times in a row end the device */
-#define CLAIMED 1
-#define UNCLAIMED 0
+#define MAX_SLOTS           8
+#define MAX_PADS            4
+#define MAX_USER            8
+#define BUF_BYTES           128 /* HIDPAD_REPORT_MAX */
+#define FAILS_MAX           20  /* reads failing this many times in a row end the device */
+#define CLAIMED             1
+#define UNCLAIMED           0
 
-#define GCAD_VID 0x057E
-#define GCAD_PID 0x0337
-#define GCAD_REPORT 37
-#define GCAD_TIMEOUT_MS 1500    /* no report for this long: every port reads as unplugged */
-#define GCAD_RECAL_MS 3000      /* X+Y+Start held this long takes a new centre */
-#define GCAD_ORIGIN_WAIT_MS 500 /* no reading at rest this long: the middle is the centre */
+#define GCAD_VID            0x057E
+#define GCAD_PID            0x0337
+#define GCAD_REPORT         37
+#define GCAD_TIMEOUT_MS     1500 /* no report for this long: every port reads as unplugged */
+#define GCAD_RECAL_MS       3000 /* X+Y+Start held this long takes a new centre */
+#define GCAD_ORIGIN_WAIT_MS 500  /* no reading at rest this long: the middle is the centre */
 
-#define HID_REPORT_INPUT 1
-#define HID_REPORT_OUTPUT 2
-#define HID_REPORT_FEATURE 3
+#define HID_REPORT_INPUT    1
+#define HID_REPORT_OUTPUT   2
+#define HID_REPORT_FEATURE  3
 
 enum { K_NONE, K_MOUSE, K_GCAD, K_PAD, K_PROBE };
 
 #define HID_DT_REPORT 0x22
-#define RDESC_BYTES 1024
+#define RDESC_BYTES   1024
 
 #ifdef HAVE_HIDPADS
 /* A pad with no controller.ini layout, read from its own report
@@ -63,25 +63,25 @@ enum { G_X, G_Y, G_RX, G_RY, G_LT, G_RT, G_AXES };
 typedef struct {
     uint8_t report_id;
     bool uses_ids;
-    uint16_t report_bytes;      /* with the ID byte */
+    uint16_t report_bytes; /* with the ID byte */
     hidp_field axis[G_AXES];
     bool has_axis[G_AXES];
     hidp_field hat;
     bool has_hat;
     hidp_field button[G_BUTTONS];
-    uint16_t has_button;        /* bit n: button n + 1 */
+    uint16_t has_button; /* bit n: button n + 1 */
 } generic_map;
 #endif
 
 typedef struct {
     int kind;
-    uint32_t gen;               /* bumped whenever the slot is (re)used */
+    uint32_t gen; /* bumped whenever the slot is (re)used */
     uint32_t handle;
     uint8_t iface;
     uint16_t vid, pid;
-    uint32_t phys;              /* physicalDeviceInst: several interfaces, one device */
+    uint32_t phys; /* physicalDeviceInst: several interfaces, one device */
     uint32_t rx_size;
-    uint8_t *rx, *tx;           /* kept until shutdown: a cancelled transfer may still land in them */
+    uint8_t *rx, *tx; /* kept until shutdown: a cancelled transfer may still land in them */
     volatile bool tx_busy, rx_busy;
     int fails;
 
@@ -100,14 +100,14 @@ typedef struct {
     hidpad_mapping map;
     bool generic;
     generic_map gmap;
-    uint16_t gen_raw;           /* a generic pad's buttons as numbered, bit n = button n + 1 */
+    uint16_t gen_raw; /* a generic pad's buttons as numbered, bit n = button n + 1 */
     hidpad_state state;
     bool state_valid;
     bool can_rumble;
     uint8_t rumble_sent, rumble_flight, rumble_index;
     bool rumble_active;
 #endif
-    uint8_t *desc;              /* report descriptor, while probing */
+    uint8_t *desc; /* report descriptor, while probing */
     uint16_t max_rx;
     uint8_t subclass, protocol;
 } slot_t;
@@ -143,16 +143,37 @@ static int file_count;
 
 static int (*gcad_log)(const char *fmt, ...);
 static int (*pad_log)(const char *fmt, ...);
-#define GLOG(...) do { if (gcad_log) gcad_log(__VA_ARGS__); } while (0)
-#define PLOG(...) do { if (pad_log) pad_log(__VA_ARGS__); } while (0)
+#define GLOG(...)                                                                                                      \
+    do {                                                                                                               \
+        if (gcad_log) gcad_log(__VA_ARGS__);                                                                           \
+    } while (0)
+#define PLOG(...)                                                                                                      \
+    do {                                                                                                               \
+        if (pad_log) pad_log(__VA_ARGS__);                                                                             \
+    } while (0)
 
-void INPUT_GCAdapterSetLog(int (*print)(const char *fmt, ...)) { gcad_log = print; }
-void INPUT_HIDPadSetLog(int (*print)(const char *fmt, ...))    { pad_log = print; }
+void INPUT_GCAdapterSetLog(int (*print)(const char *fmt, ...))
+{
+    gcad_log = print;
+}
+void INPUT_HIDPadSetLog(int (*print)(const char *fmt, ...))
+{
+    pad_log = print;
+}
 
-static void lock_take(void) { OSUninterruptibleSpinLock_Acquire(&lock); }
-static void lock_give(void) { OSUninterruptibleSpinLock_Release(&lock); }
+static void lock_take(void)
+{
+    OSUninterruptibleSpinLock_Acquire(&lock);
+}
+static void lock_give(void)
+{
+    OSUninterruptibleSpinLock_Release(&lock);
+}
 
-static void *ctx_of(int idx, uint32_t gen) { return (void *)(uintptr_t)((gen << 4) | (uint32_t)idx); }
+static void *ctx_of(int idx, uint32_t gen)
+{
+    return (void *)(uintptr_t)((gen << 4) | (uint32_t)idx);
+}
 
 /* The slot a callback's context stands for, if it is still that device. */
 static slot_t *slot_of(void *ctx, uint32_t handle)
@@ -161,11 +182,9 @@ static slot_t *slot_of(void *ctx, uint32_t handle)
     int idx = (int)(v & 0xF);
     slot_t *s;
 
-    if (idx >= MAX_SLOTS)
-        return NULL;
+    if (idx >= MAX_SLOTS) return NULL;
     s = &slots[idx];
-    if (s->kind == K_NONE || s->gen != (uint32_t)(v >> 4) || s->handle != handle)
-        return NULL;
+    if (s->kind == K_NONE || s->gen != (uint32_t)(v >> 4) || s->handle != handle) return NULL;
     return s;
 }
 
@@ -177,11 +196,9 @@ static void seen_set(HIDDevice *d, uint32_t handle, const char *what)
     int i;
 
     for (i = 0; i < seen_count; i++)
-        if (seen_handle[i] == handle)
-            break;
+        if (seen_handle[i] == handle) break;
     if (i == seen_count) {
-        if (!d)
-            return;
+        if (!d) return;
         if (seen_count == MAX_SEEN) {
             memmove(&seen[0], &seen[1], sizeof(seen[0]) * (MAX_SEEN - 1));
             memmove(&seen_handle[0], &seen_handle[1], sizeof(seen_handle[0]) * (MAX_SEEN - 1));
@@ -213,11 +230,9 @@ static void seen_note(HIDDevice *d, const char *what)
 static void seen_count_report(uint32_t handle, uint32_t bytes, const uint8_t *data, bool used)
 {
     for (int i = 0; i < seen_count; i++) {
-        if (seen_handle[i] != handle)
-            continue;
+        if (seen_handle[i] != handle) continue;
         seen[i].reports++;
-        if (used)
-            seen[i].decoded++;
+        if (used) seen[i].decoded++;
         seen[i].last_len = (uint8_t)(bytes > 255 ? 255 : bytes);
         memcpy(seen[i].last, data, bytes < sizeof(seen[i].last) ? bytes : sizeof(seen[i].last));
         return;
@@ -233,8 +248,7 @@ bool INPUT_USBDeviceGet(int index, input_usb_device *out)
 {
     bool ok = false;
 
-    if (!client_added || index < 0 || !out)
-        return false;
+    if (!client_added || index < 0 || !out) return false;
     lock_take();
     if (index < seen_count) {
         *out = seen[index];
@@ -252,8 +266,7 @@ bool INPUT_HIDPadAddConfig(const char *text, size_t length)
     hidpad_mapping m;
     char error[96];
 
-    if (!text || user_count >= MAX_USER)
-        return false;
+    if (!text || user_count >= MAX_USER) return false;
     if (!hidpad_parse(text, length, &m, error, sizeof(error))) {
         PLOG("USB pad: layout refused: %s\n", error);
         return false;
@@ -273,8 +286,7 @@ static void load_file(const char *path)
     size_t size;
     bool bad;
 
-    if (file_count >= MAX_FILES || !(file = fopen(path, "rb")))
-        return;
+    if (file_count >= MAX_FILES || !(file = fopen(path, "rb"))) return;
     size = fread(text, 1, sizeof(text), file);
     bad = ferror(file) != 0;
     fclose(file);
@@ -289,7 +301,7 @@ static void load_file(const char *path)
 /* Every .ini in sd:/controllers, and sd:/controller.ini, where Nintendont keeps them. */
 static void load_files(void)
 {
-    static const char *const roots[] = { "fs:/vol/external01", "/vol/external01" };
+    static const char *const roots[] = {"fs:/vol/external01", "/vol/external01"};
     char path[160];
 
     file_count = 0;
@@ -335,8 +347,7 @@ static bool find_layout(uint32_t id, hidpad_mapping *out, const char **name)
             found = true;
         }
     }
-    if (found)
-        return true;
+    if (found) return true;
     builtin = hidpad_find_builtin(id);
     if (builtin) {
         char error[96];
@@ -352,7 +363,12 @@ static bool find_layout(uint32_t id, hidpad_mapping *out, const char **name)
     return false;
 }
 #else
-bool INPUT_HIDPadAddConfig(const char *text, size_t length) { (void)text; (void)length; return false; }
+bool INPUT_HIDPadAddConfig(const char *text, size_t length)
+{
+    (void)text;
+    (void)length;
+    return false;
+}
 #endif
 
 /* ---- Generic pads ------------------------------------------------------- */
@@ -389,10 +405,10 @@ static bool generic_build(const hidp_desc *d, generic_map *g, char *summary, siz
     /* the report carrying X, or else the first button */
     f = gfind(d, GD(0x30), -1);
     for (int i = 0; !f && i < d->nfields; i++)
-        if (d->fields[i].type == HIDP_INPUT && is_pad_app(d->fields[i].app) && (d->fields[i].usage >> 16) == HIDP_PAGE_BUTTON)
+        if (d->fields[i].type == HIDP_INPUT && is_pad_app(d->fields[i].app) &&
+            (d->fields[i].usage >> 16) == HIDP_PAGE_BUTTON)
             f = &d->fields[i];
-    if (!f)
-        return false;
+    if (!f) return false;
     id = f->report_id;
     g->report_id = (uint8_t)id;
     g->uses_ids = d->uses_ids;
@@ -406,7 +422,7 @@ static bool generic_build(const hidp_desc *d, generic_map *g, char *summary, siz
         lt = GD(0x32);
         rt = GD(0x35);
     }
-    const uint32_t want[G_AXES] = { GD(0x30), GD(0x31), right_x, right_y, lt, rt };
+    const uint32_t want[G_AXES] = {GD(0x30), GD(0x31), right_x, right_y, lt, rt};
     for (int a = 0; a < G_AXES; a++) {
         if (want[a] && (f = gfind(d, want[a], id))) {
             g->axis[a] = *f;
@@ -424,8 +440,7 @@ static bool generic_build(const hidp_desc *d, generic_map *g, char *summary, siz
             nb++;
         }
     }
-    if (!g->has_axis[G_X] && !g->has_hat && nb < 4)
-        return false;
+    if (!g->has_axis[G_X] && !g->has_hat && nb < 4) return false;
     snprintf(summary, n, "report %u, %u bytes, %s%s%s%d buttons", (unsigned)id, (unsigned)g->report_bytes,
              g->has_axis[G_X] ? "stick " : "", g->has_axis[G_RX] ? "right stick " : "", g->has_hat ? "hat " : "", nb);
     return true;
@@ -436,11 +451,9 @@ static int8_t g_axis(const hidp_field *f, const uint8_t *data, uint32_t len, boo
     float lo = (float)f->logical_min, hi = (float)f->logical_max;
     float v;
 
-    if (hi <= lo)
-        return 0;
+    if (hi <= lo) return 0;
     v = ((float)hidp_get(f, data, len) - (lo + hi) * 0.5f) / ((hi - lo) * 0.5f) * 127.0f;
-    if (flip)
-        v = -v;
+    if (flip) v = -v;
     if (v > 127.0f) v = 127.0f;
     if (v < -127.0f) v = -127.0f;
     return (int8_t)v;
@@ -451,8 +464,7 @@ static uint8_t g_trigger(const hidp_field *f, const uint8_t *data, uint32_t len)
     int32_t v = hidp_get(f, data, len) - f->logical_min;
     int32_t r = f->logical_max - f->logical_min;
 
-    if (r <= 0)
-        return 0;
+    if (r <= 0) return 0;
     v = v * 255 / r;
     return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
 }
@@ -460,10 +472,22 @@ static uint8_t g_trigger(const hidp_field *f, const uint8_t *data, uint32_t len)
 /* Buttons by number, as most PC pads and adapters for Nintendo pads number
  * them; the raw numbers are kept too (INPUT_HIDPadRaw). */
 static const uint16_t g_button_map[G_BUTTONS] = {
-    HIDPAD_PAD_Y, HIDPAD_PAD_B, HIDPAD_PAD_A, HIDPAD_PAD_X,   /* 1-4: the face, left, bottom, right, top */
-    HIDPAD_PAD_L, HIDPAD_PAD_R, HIDPAD_PAD_L, HIDPAD_PAD_R,   /* 5-8: shoulders, then ZL / ZR */
-    HIDPAD_PAD_Z, HIDPAD_PAD_START, 0, 0,                     /* 9: select / minus, 10: start / plus */
-    HIDPAD_PAD_START, 0, 0, 0                                 /* 13: home */
+    HIDPAD_PAD_Y,
+    HIDPAD_PAD_B,
+    HIDPAD_PAD_A,
+    HIDPAD_PAD_X, /* 1-4: the face, left, bottom, right, top */
+    HIDPAD_PAD_L,
+    HIDPAD_PAD_R,
+    HIDPAD_PAD_L,
+    HIDPAD_PAD_R, /* 5-8: shoulders, then ZL / ZR */
+    HIDPAD_PAD_Z,
+    HIDPAD_PAD_START,
+    0,
+    0, /* 9: select / minus, 10: start / plus */
+    HIDPAD_PAD_START,
+    0,
+    0,
+    0 /* 13: home */
 };
 
 static bool generic_decode(const generic_map *g, const uint8_t *rep, uint32_t bytes, hidpad_state *out, uint16_t *raw)
@@ -473,13 +497,11 @@ static bool generic_decode(const generic_map *g, const uint8_t *rep, uint32_t by
     uint16_t buttons = 0, nums = 0;
 
     if (g->uses_ids) {
-        if (!bytes || rep[0] != g->report_id)
-            return false;
+        if (!bytes || rep[0] != g->report_id) return false;
         data++;
         len--;
     }
-    if (!len)
-        return false;
+    if (!len) return false;
     memset(out, 0, sizeof(*out));
     for (int b = 0; b < G_BUTTONS; b++) {
         if ((g->has_button & (1u << b)) && hidp_get(&g->button[b], data, len) > g->button[b].logical_min) {
@@ -490,14 +512,11 @@ static bool generic_decode(const generic_map *g, const uint8_t *rep, uint32_t by
     if (g->has_hat) {
         int32_t v = hidp_get(&g->hat, data, len) - g->hat.logical_min;
         static const uint16_t dirs[8] = {
-            HIDPAD_PAD_UP, HIDPAD_PAD_UP | HIDPAD_PAD_RIGHT, HIDPAD_PAD_RIGHT, HIDPAD_PAD_DOWN | HIDPAD_PAD_RIGHT,
-            HIDPAD_PAD_DOWN, HIDPAD_PAD_DOWN | HIDPAD_PAD_LEFT, HIDPAD_PAD_LEFT, HIDPAD_PAD_UP | HIDPAD_PAD_LEFT
-        };
+            HIDPAD_PAD_UP,   HIDPAD_PAD_UP | HIDPAD_PAD_RIGHT,  HIDPAD_PAD_RIGHT, HIDPAD_PAD_DOWN | HIDPAD_PAD_RIGHT,
+            HIDPAD_PAD_DOWN, HIDPAD_PAD_DOWN | HIDPAD_PAD_LEFT, HIDPAD_PAD_LEFT,  HIDPAD_PAD_UP | HIDPAD_PAD_LEFT};
         /* four-way hats count 0-3 */
-        if (g->hat.logical_max - g->hat.logical_min == 3 && v >= 0 && v < 4)
-            v *= 2;
-        if (v >= 0 && v < 8)
-            buttons |= dirs[v];
+        if (g->hat.logical_max - g->hat.logical_min == 3 && v >= 0 && v < 4) v *= 2;
+        if (v >= 0 && v < 8) buttons |= dirs[v];
     }
     if (g->has_axis[G_X]) out->stick_x = g_axis(&g->axis[G_X], data, len, false);
     if (g->has_axis[G_Y]) out->stick_y = g_axis(&g->axis[G_Y], data, len, true);
@@ -543,8 +562,7 @@ static void on_read(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t by
                     m_dx += (int8_t)s->rx[1];
                     m_dy += (int8_t)s->rx[2];
                     /* Most mice still send the wheel after the boot fields. */
-                    if (bytes >= 4)
-                        m_wheel += (int8_t)s->rx[3];
+                    if (bytes >= 4) m_wheel += (int8_t)s->rx[3];
                 }
                 break;
             case K_GCAD:
@@ -566,26 +584,22 @@ static void on_read(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t by
                     ok = hidpad_decode(&s->map, s->rx, bytes ? bytes : s->rx_size, &st);
                 used = ok;
                 if (ok) {
-                    if (!s->can_rumble)
-                        st.no_rumble = 1;
+                    if (!s->can_rumble) st.no_rumble = 1;
                     s->state = st;
                     s->state_valid = true;
                 }
                 /* GET_REPORT pads are polled from the main thread, once a frame. */
-                if (!s->generic && !s->map.polltype)
-                    again = false;
+                if (!s->generic && !s->map.polltype) again = false;
                 break;
             }
 #endif
             }
             seen_count_report(handle, bytes ? bytes : s->rx_size, s->rx, used);
         }
-        if (!again && error < 0 && s->kind == K_MOUSE)
-            s->mbuttons = 0;
+        if (!again && error < 0 && s->kind == K_MOUSE) s->mbuttons = 0;
     }
     lock_give();
-    if (s && again)
-        arm_read(idx);
+    if (s && again) arm_read(idx);
 }
 
 static void on_write(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t bytes, void *ctx)
@@ -598,8 +612,7 @@ static void on_write(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t b
     s = slot_of(ctx, handle);
     if (s) {
         s->tx_busy = false;
-        if (s->kind == K_GCAD && error < 0)
-            GLOG("GC adapter: a command failed (%d)\n", (int)error);
+        if (s->kind == K_GCAD && error < 0) GLOG("GC adapter: a command failed (%d)\n", (int)error);
     }
     lock_give();
 }
@@ -614,8 +627,7 @@ static void on_gcad_started(uint32_t handle, int32_t error, uint8_t *buffer, uin
     lock_take();
     s = slot_of(ctx, handle);
     lock_give();
-    if (!s)
-        return;
+    if (!s) return;
     GLOG("GC adapter: %s\n", error < 0 ? "the start command failed, reading anyway" : "started");
     arm_read(idx);
 }
@@ -633,11 +645,9 @@ static void on_protocol(uint32_t handle, int32_t error, uint8_t *buffer, uint32_
     s = slot_of(ctx, handle);
     /* Without the boot protocol a mouse's report layout is unknown. */
     go = s && (error >= 0 || s->kind != K_MOUSE);
-    if (s && !go)
-        s->kind = K_NONE;
+    if (s && !go) s->kind = K_NONE;
     lock_give();
-    if (go)
-        arm_read(idx);
+    if (go) arm_read(idx);
 }
 
 static void arm_read(int idx)
@@ -661,8 +671,7 @@ static void arm_read(int idx)
     ret = HIDRead(handle, s->rx, size, on_read, ctx);
     if (ret < 0) {
         lock_take();
-        if (slot_of(ctx, handle))
-            s->rx_busy = false;
+        if (slot_of(ctx, handle)) s->rx_busy = false;
         lock_give();
     }
 }
@@ -670,16 +679,14 @@ static void arm_read(int idx)
 static int free_slot(void)
 {
     for (int i = 0; i < MAX_SLOTS; i++)
-        if (slots[i].kind == K_NONE)
-            return i;
+        if (slots[i].kind == K_NONE) return i;
     return -1;
 }
 
 static bool have_kind(int kind)
 {
     for (int i = 0; i < MAX_SLOTS; i++)
-        if (slots[i].kind == kind)
-            return true;
+        if (slots[i].kind == kind) return true;
     return false;
 }
 
@@ -705,10 +712,8 @@ static slot_t *take_slot(int idx, int kind, HIDDevice *d)
     s->pid = d->pid;
     s->phys = d->physicalDeviceInst;
     s->rx_size = d->maxPacketSizeRx;
-    if (s->rx_size < 4)
-        s->rx_size = 4;
-    if (s->rx_size > BUF_BYTES)
-        s->rx_size = BUF_BYTES;
+    if (s->rx_size < 4) s->rx_size = 4;
+    if (s->rx_size > BUF_BYTES) s->rx_size = BUF_BYTES;
     return s;
 }
 
@@ -756,21 +761,19 @@ static int32_t attach_gcad(HIDDevice *d, int idx)
 #ifdef HAVE_HIDPADS
 static int free_port(void)
 {
-    bool used[MAX_PADS] = { false };
+    bool used[MAX_PADS] = {false};
 
     for (int i = 0; i < MAX_SLOTS; i++)
-        if (slots[i].kind == K_PAD)
-            used[slots[i].port] = true;
+        if (slots[i].kind == K_PAD) used[slots[i].port] = true;
     for (int i = 0; i < MAX_PADS; i++)
-        if (!used[i])
-            return i;
+        if (!used[i]) return i;
     return -1;
 }
 
 /* The report descriptor of a device with no layout has come. */
 static void on_gen_desc(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t bytes, void *ctx)
 {
-    static generic_map g;  /* only the HID thread builds */
+    static generic_map g; /* only the HID thread builds */
     int idx = (int)((uintptr_t)ctx & 0xF);
     char summary[96] = "";
     bool pad = false, go = false;
@@ -781,8 +784,7 @@ static void on_gen_desc(uint32_t handle, int32_t error, uint8_t *buffer, uint32_
     lock_take();
     s = slot_of(ctx, handle);
     lock_give();
-    if (!s || s->kind != K_PROBE)
-        return;
+    if (!s || s->kind != K_PROBE) return;
     if (error >= 0 && bytes > 0 && hidp_parse(s->desc, bytes > RDESC_BYTES ? RDESC_BYTES : bytes, &gdesc))
         pad = generic_build(&gdesc, &g, summary, sizeof(summary));
 
@@ -798,8 +800,7 @@ static void on_gen_desc(uint32_t handle, int32_t error, uint8_t *buffer, uint32_
             s->can_rumble = false;
             s->rumble_sent = 0;
             pad_rumble_want[port] = false;
-            if (g.report_bytes > s->rx_size)
-                s->rx_size = g.report_bytes <= BUF_BYTES ? g.report_bytes : BUF_BYTES;
+            if (g.report_bytes > s->rx_size) s->rx_size = g.report_bytes <= BUF_BYTES ? g.report_bytes : BUF_BYTES;
             go = true;
             seen_set(NULL, handle, "generic pad");
         } else {
@@ -809,7 +810,10 @@ static void on_gen_desc(uint32_t handle, int32_t error, uint8_t *buffer, uint32_
     }
     lock_give();
     PLOG("USB %04x:%04x if %u: %s%s%s\n", s->vid, s->pid, s->iface,
-         error < 0 ? "no report descriptor" : !pad ? "descriptor describes no pad" : go ? "generic pad: " : "four pads already",
+         error < 0 ? "no report descriptor"
+         : !pad    ? "descriptor describes no pad"
+         : go      ? "generic pad: "
+                   : "four pads already",
          go ? summary : "", "");
     if (go) {
         PLOG("USB pad %04x:%04x: port %d (from its descriptor)\n", s->vid, s->pid, port + 1);
@@ -823,8 +827,7 @@ static int32_t probe_generic(HIDDevice *d, int idx)
     slot_t *s;
     void *ctx;
 
-    if (!slots[idx].desc)
-        return UNCLAIMED;
+    if (!slots[idx].desc) return UNCLAIMED;
     lock_take();
     s = take_slot(idx, K_PROBE, d);
     ctx = ctx_of(idx, s->gen);
@@ -844,10 +847,10 @@ static int32_t probe_generic(HIDDevice *d, int idx)
 
 static int32_t attach_pad(HIDDevice *d, int idx)
 {
-    static hidpad_mapping map;  /* only the HID thread attaches */
+    static hidpad_mapping map; /* only the HID thread attaches */
     const char *where = NULL;
     uint32_t id = ((uint32_t)d->vid << 16) | d->pid;
-    bool used[MAX_PADS] = { false };
+    bool used[MAX_PADS] = {false};
     int port = -1;
     slot_t *s;
     void *ctx;
@@ -867,21 +870,18 @@ static int32_t attach_pad(HIDDevice *d, int idx)
 
     lock_take();
     for (int i = 0; i < MAX_SLOTS; i++) {
-        if (slots[i].kind != K_PAD)
-            continue;
+        if (slots[i].kind != K_PAD) continue;
         used[slots[i].port] = true;
         /* One interface per pad: the first one offered that reports. */
         if (slots[i].phys == d->physicalDeviceInst && slots[i].vid == d->vid && slots[i].pid == d->pid) {
             lock_give();
-            PLOG("USB %04x:%04x if %u: another interface of a pad already read\n", d->vid, d->pid,
-                 d->interfaceIndex);
+            PLOG("USB %04x:%04x if %u: another interface of a pad already read\n", d->vid, d->pid, d->interfaceIndex);
             seen_note(d, "pad's other interface");
             return UNCLAIMED;
         }
     }
     for (int i = 0; i < MAX_PADS && port < 0; i++)
-        if (!used[i])
-            port = i;
+        if (!used[i]) port = i;
     if (port < 0) {
         lock_give();
         PLOG("USB %04x:%04x: four pads already\n", d->vid, d->pid);
@@ -906,7 +906,7 @@ static int32_t attach_pad(HIDDevice *d, int idx)
     if (!map.polltype) {
         /* A PlayStation 3 pad sends nothing until told to (Nintendont's
          * "enable" feature report); then it is polled with GET_REPORT. */
-        static uint8_t enable[4] = { 0x42, 0x0C, 0x00, 0x00 };
+        static uint8_t enable[4] = {0x42, 0x0C, 0x00, 0x00};
         memcpy(s->tx, enable, sizeof(enable));
         lock_take();
         s->tx_busy = true;
@@ -919,8 +919,7 @@ static int32_t attach_pad(HIDDevice *d, int idx)
         return CLAIMED;
     }
     /* A boot interface may still be in boot protocol: ask for reports. */
-    if (d->subClass == 1 && HIDSetProtocol(d->handle, d->interfaceIndex, 1, on_protocol, ctx) >= 0)
-        return CLAIMED;
+    if (d->subClass == 1 && HIDSetProtocol(d->handle, d->interfaceIndex, 1, on_protocol, ctx) >= 0) return CLAIMED;
     arm_read(idx);
     return CLAIMED;
 }
@@ -931,8 +930,7 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
     int idx;
 
     (void)c;
-    if (!d)
-        return UNCLAIMED;
+    if (!d) return UNCLAIMED;
 
     if (event == HID_DEVICE_DETACH) {
         int kind = K_NONE;
@@ -940,8 +938,7 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
         lock_take();
         for (int i = 0; i < MAX_SLOTS; i++) {
             slot_t *s = &slots[i];
-            if (s->kind == K_NONE || s->handle != d->handle)
-                continue;
+            if (s->kind == K_NONE || s->handle != d->handle) continue;
             kind = s->kind;
             s->kind = K_NONE;
             s->gen = (s->gen + 1) & 0x0FFFFFFF;
@@ -962,8 +959,7 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
         return UNCLAIMED;
     }
     if (inpw_tablet_vendor(d->vid)) {
-        PLOG("USB %04x:%04x if %u: a tablet maker's, left to the tablet driver\n", d->vid, d->pid,
-             d->interfaceIndex);
+        PLOG("USB %04x:%04x if %u: a tablet maker's, left to the tablet driver\n", d->vid, d->pid, d->interfaceIndex);
         seen_note(d, "tablet driver's");
         return UNCLAIMED;
     }
@@ -988,8 +984,7 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
     /* A pad's layout before the mouse: some pads have a boot interface. */
     if (want_pads) {
         int32_t r = attach_pad(d, idx);
-        if (r == CLAIMED)
-            return r;
+        if (r == CLAIMED) return r;
     }
 #endif
     if (want_mouse && d->subClass == 1 && d->protocol == 2) {
@@ -1005,8 +1000,7 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
 
 int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
 {
-    if (client_added)
-        return 0;
+    if (client_added) return 0;
 
     want_mouse = mouse;
 #ifdef HAVE_GCADAPTER
@@ -1021,22 +1015,17 @@ int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
     (void)hidpads;
     want_pads = false;
 #endif
-    if (!want_mouse && !want_gcad && !want_pads)
-        return 0;
+    if (!want_mouse && !want_gcad && !want_pads) return 0;
 
     OSInitSpinLock(&lock);
     m_dx = m_dy = m_wheel = 0;
     m_quick = 0;
     for (int i = 0; i < MAX_SLOTS; i++) {
         uint32_t gen = slots[i].gen;
-        if (!slots[i].rx)
-            slots[i].rx = memalign(0x40, BUF_BYTES);
-        if (!slots[i].tx)
-            slots[i].tx = memalign(0x40, BUF_BYTES);
-        if (!slots[i].desc)
-            slots[i].desc = memalign(0x40, RDESC_BYTES); /* without it, no generic pads */
-        if (!slots[i].rx || !slots[i].tx)
-            return -1;
+        if (!slots[i].rx) slots[i].rx = memalign(0x40, BUF_BYTES);
+        if (!slots[i].tx) slots[i].tx = memalign(0x40, BUF_BYTES);
+        if (!slots[i].desc) slots[i].desc = memalign(0x40, RDESC_BYTES); /* without it, no generic pads */
+        if (!slots[i].rx || !slots[i].tx) return -1;
         slots[i].kind = K_NONE;
         slots[i].gen = gen;
     }
@@ -1044,8 +1033,7 @@ int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
     seen_count = 0;
     memset(&client, 0, sizeof(client));
 #ifdef HAVE_HIDPADS
-    if (want_pads)
-        load_files();
+    if (want_pads) load_files();
 #endif
 
     /* The keyboard library may have set the HID library up already; only
@@ -1054,8 +1042,7 @@ int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
     /* Devices already plugged in are offered from inside HIDAddClient. */
     client_added = HIDAddClient(&client, on_attach) >= 0;
     if (!client_added) {
-        if (hid_setup)
-            HIDTeardown();
+        if (hid_setup) HIDTeardown();
         hid_setup = false;
         return -1;
     }
@@ -1066,7 +1053,7 @@ int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
 static void stop_rumble(slot_t *s)
 {
     if (s->kind == K_GCAD) {
-        uint8_t off[5] = { 0x11, 0, 0, 0, 0 };
+        uint8_t off[5] = {0x11, 0, 0, 0, 0};
         memcpy(s->tx, off, sizeof(off));
         HIDWrite(s->handle, s->tx, sizeof(off), NULL, NULL);
     }
@@ -1086,16 +1073,13 @@ static void stop_rumble(slot_t *s)
 
 void inpw_hid_shutdown(void)
 {
-    if (!client_added)
-        return;
+    if (!client_added) return;
 
     for (int i = 0; i < MAX_SLOTS; i++)
-        if (slots[i].kind != K_NONE && !slots[i].tx_busy)
-            stop_rumble(&slots[i]);
+        if (slots[i].kind != K_NONE && !slots[i].tx_busy) stop_rumble(&slots[i]);
 
     HIDDelClient(&client);
-    if (hid_setup)
-        HIDTeardown();
+    if (hid_setup) HIDTeardown();
     client_added = hid_setup = false;
 
     lock_take();
@@ -1151,8 +1135,7 @@ static void pump_pad(int idx)
     handle = s->handle;
     ctx = ctx_of(idx, s->gen);
     lock_give();
-    if (!send)
-        return;
+    if (!send) return;
     if ((m->rumble_type ? HIDWrite(handle, s->tx, m->rumble_transfer, on_write, ctx)
                         : HIDSetReport(handle, HID_REPORT_OUTPUT, 1, s->tx, m->rumble_transfer, on_write, ctx)) < 0) {
         lock_take();
@@ -1196,7 +1179,7 @@ static void poll_pad(int idx)
 static void pump_gcad(int idx)
 {
     slot_t *s = &slots[idx];
-    uint8_t cmd[5] = { 0x11, 0, 0, 0, 0 };
+    uint8_t cmd[5] = {0x11, 0, 0, 0, 0};
     bool send = false;
     uint32_t handle;
     void *ctx;
@@ -1219,16 +1202,14 @@ static void pump_gcad(int idx)
     lock_give();
     if (send && HIDWrite(handle, s->tx, sizeof(cmd), on_write, ctx) < 0) {
         lock_take();
-        if (slot_of(ctx, handle))
-            s->tx_busy = false;
+        if (slot_of(ctx, handle)) s->tx_busy = false;
         lock_give();
     }
 }
 
 void inpw_hid_update(void)
 {
-    if (!client_added)
-        return;
+    if (!client_added) return;
     for (int i = 0; i < MAX_SLOTS; i++) {
         switch (slots[i].kind) {
         case K_GCAD:
@@ -1295,13 +1276,15 @@ static int8_t relative(uint8_t raw, uint8_t origin)
     return (int8_t)(v < -128 ? -128 : v > 127 ? 127 : v);
 }
 
-static uint8_t above(uint8_t raw, uint8_t origin) { return raw > origin ? (uint8_t)(raw - origin) : 0; }
+static uint8_t above(uint8_t raw, uint8_t origin)
+{
+    return raw > origin ? (uint8_t)(raw - origin) : 0;
+}
 
 static bool at_rest(const uint8_t a[6])
 {
     for (int i = 0; i < 4; i++)
-        if (a[i] < 128 - 32 || a[i] > 128 + 32)
-            return false;
+        if (a[i] < 128 - 32 || a[i] > 128 + 32) return false;
     return a[4] <= 80 && a[5] <= 80;
 }
 
@@ -1335,7 +1318,7 @@ static void gc_decode(const uint8_t raw[9], const uint8_t origin[6], input_gc_pa
 /* Called by the pads once a frame, before reading the ports. */
 void inpw_gcadapter_update(void)
 {
-    static const uint8_t middle[6] = { 128, 128, 128, 128, 0, 0 };
+    static const uint8_t middle[6] = {128, 128, 128, 128, 0, 0};
     uint8_t raw[4][9];
     uint32_t now = inpw_now_ms(), last = 0;
     bool found = false, reporting = false;
@@ -1363,8 +1346,7 @@ void inpw_gcadapter_update(void)
         uint8_t analog[6];
 
         if (!gcad_ok || (r[0] & 0x30) == 0) {
-            if (g->present)
-                GLOG("GC adapter: port %d empty\n", p + 1);
+            if (g->present) GLOG("GC adapter: port %d empty\n", p + 1);
             memset(g, 0, sizeof(*g));
             continue;
         }
@@ -1404,21 +1386,21 @@ void inpw_gcadapter_update(void)
     }
 }
 
-bool INPUT_GCAdapterConnected(void) { return gcad_ok; }
+bool INPUT_GCAdapterConnected(void)
+{
+    return gcad_ok;
+}
 
 bool INPUT_GCAdapterPad(int port, input_gc_pad *out)
 {
-    if (port < 0 || port > 3 || !gcad_ok || !gports[port].have)
-        return false;
-    if (out)
-        *out = gports[port].pad;
+    if (port < 0 || port > 3 || !gcad_ok || !gports[port].have) return false;
+    if (out) *out = gports[port].pad;
     return true;
 }
 
 void INPUT_GCAdapterRumble(int port, bool on)
 {
-    if (port >= 0 && port < 4)
-        gcad_rumble_want[port] = on;
+    if (port >= 0 && port < 4) gcad_rumble_want[port] = on;
 }
 
 /* ---- USB pads ------------------------------------------------------------ */
@@ -1427,8 +1409,7 @@ void INPUT_GCAdapterRumble(int port, bool on)
 static slot_t *pad_slot(int port)
 {
     for (int i = 0; i < MAX_SLOTS; i++)
-        if (slots[i].kind == K_PAD && slots[i].port == port)
-            return &slots[i];
+        if (slots[i].kind == K_PAD && slots[i].port == port) return &slots[i];
     return NULL;
 }
 
@@ -1436,8 +1417,7 @@ bool INPUT_HIDPadConnected(void)
 {
     bool any = false;
 
-    if (!client_added)
-        return false;
+    if (!client_added) return false;
     lock_take();
     for (int i = 0; i < MAX_SLOTS; i++)
         any = any || (slots[i].kind == K_PAD && slots[i].state_valid);
@@ -1451,8 +1431,7 @@ bool INPUT_HIDPadPad(int port, input_gc_pad *out)
     slot_t *s;
     bool on = false;
 
-    if (!client_added || port < 0 || port >= MAX_PADS)
-        return false;
+    if (!client_added || port < 0 || port >= MAX_PADS) return false;
     lock_take();
     s = pad_slot(port);
     if (s && s->state_valid) {
@@ -1460,8 +1439,7 @@ bool INPUT_HIDPadPad(int port, input_gc_pad *out)
         st = s->state;
     }
     lock_give();
-    if (!on)
-        return false;
+    if (!on) return false;
     if (out) {
         out->buttons = st.buttons;
         out->stick_x = st.stick_x;
@@ -1480,12 +1458,10 @@ const char *INPUT_HIDPadName(int port)
     const char *name = NULL;
     slot_t *s;
 
-    if (!client_added || port < 0 || port >= MAX_PADS)
-        return NULL;
+    if (!client_added || port < 0 || port >= MAX_PADS) return NULL;
     lock_take();
     s = pad_slot(port);
-    if (s)
-        name = s->where; /* a string constant: a built-in name or a fixed phrase */
+    if (s) name = s->where; /* a string constant: a built-in name or a fixed phrase */
     lock_give();
     return name;
 }
@@ -1495,25 +1471,42 @@ uint16_t INPUT_HIDPadRaw(int port)
     uint16_t raw = 0;
     slot_t *s;
 
-    if (!client_added || port < 0 || port >= MAX_PADS)
-        return 0;
+    if (!client_added || port < 0 || port >= MAX_PADS) return 0;
     lock_take();
     s = pad_slot(port);
-    if (s && s->generic)
-        raw = s->gen_raw;
+    if (s && s->generic) raw = s->gen_raw;
     lock_give();
     return raw;
 }
 
 void INPUT_HIDPadRumble(int port, bool on)
 {
-    if (port >= 0 && port < MAX_PADS)
-        pad_rumble_want[port] = on;
+    if (port >= 0 && port < MAX_PADS) pad_rumble_want[port] = on;
 }
 #else
-bool        INPUT_HIDPadConnected(void) { return false; }
-bool        INPUT_HIDPadPad(int port, input_gc_pad *out) { (void)port; (void)out; return false; }
-const char *INPUT_HIDPadName(int port) { (void)port; return NULL; }
-uint16_t    INPUT_HIDPadRaw(int port) { (void)port; return 0; }
-void        INPUT_HIDPadRumble(int port, bool on) { (void)port; (void)on; }
+bool INPUT_HIDPadConnected(void)
+{
+    return false;
+}
+bool INPUT_HIDPadPad(int port, input_gc_pad *out)
+{
+    (void)port;
+    (void)out;
+    return false;
+}
+const char *INPUT_HIDPadName(int port)
+{
+    (void)port;
+    return NULL;
+}
+uint16_t INPUT_HIDPadRaw(int port)
+{
+    (void)port;
+    return 0;
+}
+void INPUT_HIDPadRumble(int port, bool on)
+{
+    (void)port;
+    (void)on;
+}
 #endif

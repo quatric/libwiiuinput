@@ -1,5 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 RiftWii contributors */
-/* SPDX-FileCopyrightText: FIX94 and the Nintendont contributors, used with permission <https://github.com/FIX94/Nintendont> */
+/* SPDX-FileCopyrightText: FIX94 and the Nintendont contributors, used with permission
+ * <https://github.com/FIX94/Nintendont> */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Nintendont's controller.ini: its reader and its report conversion, from
  * RiftWii's src/data/hidconfig.cpp and runtime/rthid.c. See libinput_hid.h. */
@@ -45,8 +46,7 @@ static size_t sv_find(sv s, char c)
 {
     size_t i;
     for (i = 0; i < s.n; i++)
-        if (s.p[i] == c)
-            return i;
+        if (s.p[i] == c) return i;
     return (size_t)-1;
 }
 
@@ -59,48 +59,38 @@ static int number(sv text, unsigned base, uint32_t limit, uint32_t *value)
         text.p += 2;
         text.n -= 2;
     }
-    if (!text.n)
-        return 0;
+    if (!text.n) return 0;
     *value = 0;
     for (i = 0; i < text.n; i++) {
         char c = text.p[i];
         unsigned digit = 16;
-        if (c >= '0' && c <= '9')
-            digit = (unsigned)(c - '0');
-        if (c >= 'a' && c <= 'f')
-            digit = (unsigned)(c - 'a' + 10);
-        if (c >= 'A' && c <= 'F')
-            digit = (unsigned)(c - 'A' + 10);
-        if (digit >= base || digit > limit || *value > (limit - digit) / base)
-            return 0;
+        if (c >= '0' && c <= '9') digit = (unsigned)(c - '0');
+        if (c >= 'a' && c <= 'f') digit = (unsigned)(c - 'a' + 10);
+        if (c >= 'A' && c <= 'F') digit = (unsigned)(c - 'A' + 10);
+        if (digit >= base || digit > limit || *value > (limit - digit) / base) return 0;
         *value = *value * base + digit;
     }
     return 1;
 }
 
-static const char *const button_keys[HIDPAD_BUTTONS] = {
-    "A", "B", "X", "Y", "Z", "L", "R", "S", "Power", "ZL", "Left", "Down",
-    "Right", "Up", "RightUp", "DownRight", "DownLeft", "UpLeft"
-};
-static const char *const axis_keys[4] = { "StickX", "StickY", "CStickX", "CStickY" };
-static const char *const other_keys[] = {
-    "VID", "PID", "Polltype", "DPAD", "DigitalLR", "MultiIn", "MultiInValue", "LAnalog", "RAnalog",
-    "Rumble", "RumbleType", "RumbleDataLen", "RumbleDataOn", "RumbleDataOff", "RumbleTransferLen",
-    "RumbleTransfers"
-};
+static const char *const button_keys[HIDPAD_BUTTONS] = {"A",     "B",  "X",       "Y",         "Z",        "L",
+                                                        "R",     "S",  "Power",   "ZL",        "Left",     "Down",
+                                                        "Right", "Up", "RightUp", "DownRight", "DownLeft", "UpLeft"};
+static const char *const axis_keys[4] = {"StickX", "StickY", "CStickX", "CStickY"};
+static const char *const other_keys[] = {"VID",          "PID",           "Polltype",          "DPAD",
+                                         "DigitalLR",    "MultiIn",       "MultiInValue",      "LAnalog",
+                                         "RAnalog",      "Rumble",        "RumbleType",        "RumbleDataLen",
+                                         "RumbleDataOn", "RumbleDataOff", "RumbleTransferLen", "RumbleTransfers"};
 
 static int known(sv key)
 {
     size_t i;
     for (i = 0; i < HIDPAD_BUTTONS; i++)
-        if (sv_is(key, button_keys[i]))
-            return 1;
+        if (sv_is(key, button_keys[i])) return 1;
     for (i = 0; i < 4; i++)
-        if (sv_is(key, axis_keys[i]))
-            return 1;
+        if (sv_is(key, axis_keys[i])) return 1;
     for (i = 0; i < sizeof(other_keys) / sizeof(other_keys[0]); i++)
-        if (sv_is(key, other_keys[i]))
-            return 1;
+        if (sv_is(key, other_keys[i])) return 1;
     return 0;
 }
 
@@ -112,27 +102,23 @@ static unsigned values(sv text, uint32_t *out, unsigned min, unsigned max, int a
 
     while (text.n) {
         size_t comma = sv_find(text, ',');
-        sv part = { text.p, comma == (size_t)-1 ? text.n : comma };
+        sv part = {text.p, comma == (size_t)-1 ? text.n : comma};
         unsigned base = axis && count == 2 ? 10 : 16;
         uint32_t limit = axis && count == 2 ? 1000 : 255;
 
-        if (count == max || !number(part, base, limit, &out[count]))
-            return 0;
+        if (count == max || !number(part, base, limit, &out[count])) return 0;
         count++;
-        if (comma == (size_t)-1)
-            break;
+        if (comma == (size_t)-1) break;
         text.p += comma + 1;
         text.n -= comma + 1;
-        if (!trim(text).n)
-            return 0;
+        if (!trim(text).n) return 0;
     }
     return count >= min ? count : 0;
 }
 
 static void say(char *error, size_t size, const char *what, sv key)
 {
-    if (!error || !size)
-        return;
+    if (!error || !size) return;
     snprintf(error, size, "%s%.*s", what, (int)(key.n > 48 ? 48 : key.n), key.p);
 }
 
@@ -144,23 +130,21 @@ typedef struct {
 static sv get(const fieldset *set, const char *name)
 {
     unsigned i;
-    sv none = { NULL, 0 };
+    sv none = {NULL, 0};
     for (i = 0; i < set->count; i++)
-        if (sv_is(set->fields[i].name, name))
-            return set->fields[i].value;
+        if (sv_is(set->fields[i].name, name)) return set->fields[i].value;
     return none;
 }
 
-static int scalar(const fieldset *set, const char *key, uint16_t *dest, uint32_t limit, int required,
-                  char *error, size_t error_size)
+static int scalar(const fieldset *set, const char *key, uint16_t *dest, uint32_t limit, int required, char *error,
+                  size_t error_size)
 {
     sv value = get(set, key);
     uint32_t parsed = 0;
 
-    if (!value.n && !required)
-        return 1;
+    if (!value.n && !required) return 1;
     if (!number(value, 16, limit, &parsed)) {
-        sv name = { key, strlen(key) };
+        sv name = {key, strlen(key)};
         say(error, error_size, "Invalid controller value: ", name);
         return 0;
     }
@@ -170,31 +154,29 @@ static int scalar(const fieldset *set, const char *key, uint16_t *dest, uint32_t
 
 static void include_offset(hidpad_mapping *m, uint16_t offset)
 {
-    if (offset != HIDPAD_ABSENT && m->report_bytes <= offset)
-        m->report_bytes = (uint16_t)(offset + 1);
+    if (offset != HIDPAD_ABSENT && m->report_bytes <= offset) m->report_bytes = (uint16_t)(offset + 1);
 }
 
 int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char *error, size_t error_size)
 {
     static fieldset set; /* off the stack: the thread's is small */
     hidpad_mapping r;
-    sv rest = { text, length };
+    sv rest = {text, length};
     int section = 0;
     unsigned i;
     uint32_t v[HIDPAD_RUMBLE_MAX];
     uint16_t rumble = 0;
 
     memset(mapping, 0, sizeof(*mapping));
-    if (error && error_size)
-        error[0] = 0;
+    if (error && error_size) error[0] = 0;
     if (length > HIDPAD_CONFIG_BYTES || memchr(text, 0, length)) {
-        say(error, error_size, "The controller file is too large or contains a zero byte.", (sv){ "", 0 });
+        say(error, error_size, "The controller file is too large or contains a zero byte.", (sv){"", 0});
         return 0;
     }
     set.count = 0;
     while (rest.n) {
         size_t newline = sv_find(rest, '\n');
-        sv line = trim((sv){ rest.p, newline == (size_t)-1 ? rest.n : newline });
+        sv line = trim((sv){rest.p, newline == (size_t)-1 ? rest.n : newline});
         size_t cut, equals;
         sv key, value;
 
@@ -206,19 +188,18 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
         }
         for (cut = 0; cut < line.n && line.p[cut] != '#' && line.p[cut] != ';'; cut++)
             ;
-        line = trim((sv){ line.p, cut });
-        if (!line.n)
-            continue;
+        line = trim((sv){line.p, cut});
+        if (!line.n) continue;
         if (line.p[0] == '[' && line.p[line.n - 1] == ']') {
             if (section || set.count != 0 || line.n > 128) {
-                say(error, error_size, "The controller file must describe one device.", (sv){ "", 0 });
+                say(error, error_size, "The controller file must describe one device.", (sv){"", 0});
                 return 0;
             }
             section = 1;
             continue;
         }
         equals = sv_find(line, '=');
-        key = trim((sv){ line.p, equals == (size_t)-1 ? line.n : equals });
+        key = trim((sv){line.p, equals == (size_t)-1 ? line.n : equals});
         if (equals == (size_t)-1 || !known(key) || set.count == FIELDS_MAX) {
             say(error, error_size, "Unknown or malformed controller key: ", key);
             return 0;
@@ -229,7 +210,7 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
                 return 0;
             }
         }
-        value = trim((sv){ line.p + equals + 1, line.n - equals - 1 });
+        value = trim((sv){line.p + equals + 1, line.n - equals - 1});
         if (!value.n) {
             say(error, error_size, "Empty controller value: ", key);
             return 0;
@@ -264,10 +245,9 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
         sv value = get(&set, key);
         uint32_t parts[2];
 
-        if (!value.n)
-            continue;
+        if (!value.n) continue;
         if (!values(value, parts, 1, 2, 0) || parts[0] >= HIDPAD_REPORT_MAX) {
-            say(error, error_size, "Invalid controller value: ", (sv){ key, strlen(key) });
+            say(error, error_size, "Invalid controller value: ", (sv){key, strlen(key)});
             return 0;
         }
         *(i ? &r.analog_r : &r.analog_l) = (uint16_t)parts[0];
@@ -279,10 +259,9 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
         sv value = get(&set, button_keys[i]);
         uint32_t pair[2];
 
-        if (!value.n)
-            continue;
+        if (!value.n) continue;
         if (values(value, pair, 2, 2, 0) != 2 || pair[0] >= HIDPAD_REPORT_MAX) {
-            say(error, error_size, "Invalid controller button: ", (sv){ button_keys[i], strlen(button_keys[i]) });
+            say(error, error_size, "Invalid controller button: ", (sv){button_keys[i], strlen(button_keys[i])});
             return 0;
         }
         r.buttons[i].offset = (uint16_t)pair[0];
@@ -292,12 +271,11 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
 
     for (i = 0; i < 4; i++) {
         sv value = get(&set, axis_keys[i]);
-        uint32_t parts[3] = { 0, 0, 80 }, radius;
+        uint32_t parts[3] = {0, 0, 80}, radius;
 
-        if (!value.n)
-            continue;
+        if (!value.n) continue;
         if (!values(value, parts, 1, 3, 1) || parts[0] >= HIDPAD_REPORT_MAX || parts[1] >= 128) {
-            say(error, error_size, "Invalid controller stick: ", (sv){ axis_keys[i], strlen(axis_keys[i]) });
+            say(error, error_size, "Invalid controller stick: ", (sv){axis_keys[i], strlen(axis_keys[i])});
             return 0;
         }
         radius = parts[2] ? parts[2] : 80;
@@ -346,7 +324,7 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
 
             n = r.rumble_bytes ? values(get(&set, key), v, r.rumble_bytes, r.rumble_bytes, 0) : 0;
             if (!n) {
-                say(error, error_size, "Invalid controller rumble data: ", (sv){ key, strlen(key) });
+                say(error, error_size, "Invalid controller rumble data: ", (sv){key, strlen(key)});
                 return 0;
             }
             for (j = 0; j < r.rumble_bytes; j++)
@@ -354,12 +332,12 @@ int hidpad_parse(const char *text, size_t length, hidpad_mapping *mapping, char 
         }
     } else if (r.rumble_bytes || r.rumble_transfer || r.rumble_count || get(&set, "RumbleDataOn").n ||
                get(&set, "RumbleDataOff").n) {
-        say(error, error_size, "Controller rumble data needs Rumble=1.", (sv){ "", 0 });
+        say(error, error_size, "Controller rumble data needs Rumble=1.", (sv){"", 0});
         return 0;
     }
 
     if (!hidpad_valid(&r)) {
-        say(error, error_size, "The controller mapping has invalid limits.", (sv){ "", 0 });
+        say(error, error_size, "The controller mapping has invalid limits.", (sv){"", 0});
         return 0;
     }
     *mapping = r;
@@ -377,26 +355,22 @@ int hidpad_valid(const hidpad_mapping *m)
 {
     uint32_t i;
 
-    if (!m || !m->vid || !m->pid || !m->report_bytes || m->report_bytes > HIDPAD_REPORT_MAX ||
-        m->polltype > 1 || m->dpad > 1 || m->dpad_mask > 255 || m->digital_lr > 2 || m->multi_in > 1 ||
-        m->multi_value > 255 || m->rumble_type > 1)
+    if (!m || !m->vid || !m->pid || !m->report_bytes || m->report_bytes > HIDPAD_REPORT_MAX || m->polltype > 1 ||
+        m->dpad > 1 || m->dpad_mask > 255 || m->digital_lr > 2 || m->multi_in > 1 || m->multi_value > 255 ||
+        m->rumble_type > 1)
         return 0;
-    if (!m->polltype && m->report_bytes > 49)
-        return 0;
-    if (!valid_offset(m->analog_l, m->report_bytes) || !valid_offset(m->analog_r, m->report_bytes))
-        return 0;
+    if (!m->polltype && m->report_bytes > 49) return 0;
+    if (!valid_offset(m->analog_l, m->report_bytes) || !valid_offset(m->analog_r, m->report_bytes)) return 0;
     for (i = 0; i < HIDPAD_BUTTONS; i++)
-        if (!valid_offset(m->buttons[i].offset, m->report_bytes) || m->buttons[i].mask > 255)
-            return 0;
+        if (!valid_offset(m->buttons[i].offset, m->report_bytes) || m->buttons[i].mask > 255) return 0;
     for (i = 0; i < 4; i++)
-        if (!valid_offset(m->axes[i].offset, m->report_bytes) || m->axes[i].deadzone >= 128 ||
-            !m->axes[i].scale || m->axes[i].scale > 1280000u)
+        if (!valid_offset(m->axes[i].offset, m->report_bytes) || m->axes[i].deadzone >= 128 || !m->axes[i].scale ||
+            m->axes[i].scale > 1280000u)
             return 0;
-    if (m->rumble_bytes > HIDPAD_RUMBLE_MAX)
-        return 0;
+    if (m->rumble_bytes > HIDPAD_RUMBLE_MAX) return 0;
     if (m->rumble_bytes) {
-        if (!m->rumble_transfer || m->rumble_transfer > HIDPAD_RUMBLE_MAX || !m->rumble_count ||
-            m->rumble_count > 16 || (uint32_t)m->rumble_transfer * m->rumble_count != m->rumble_bytes)
+        if (!m->rumble_transfer || m->rumble_transfer > HIDPAD_RUMBLE_MAX || !m->rumble_count || m->rumble_count > 16 ||
+            (uint32_t)m->rumble_transfer * m->rumble_count != m->rumble_bytes)
             return 0;
     } else if (m->rumble_transfer || m->rumble_count) {
         return 0;
@@ -414,10 +388,8 @@ static int direction(const hidpad_mapping *m, uint32_t index, const uint8_t *rep
 {
     const hidpad_button_map *b = &m->buttons[index];
 
-    if (b->offset == HIDPAD_ABSENT)
-        return 0;
-    if (!m->dpad)
-        return pressed(m, index, report);
+    if (b->offset == HIDPAD_ABSENT) return 0;
+    if (!m->dpad) return pressed(m, index, report);
     return (report[b->offset] & m->dpad_mask) == b->mask;
 }
 
@@ -425,20 +397,16 @@ static int8_t axis_value(const hidpad_axis *axis, const uint8_t *report, int ver
 {
     int32_t value, magnitude;
 
-    if (axis->offset == HIDPAD_ABSENT)
-        return 0;
+    if (axis->offset == HIDPAD_ABSENT) return 0;
     /* The centres and the radius in thousandths follow controller.ini,
      * including its 127-centred inverted Y axis. Clamped before narrowing. */
     value = vertical ? 127 - (int32_t)report[axis->offset] : (int32_t)report[axis->offset] - 128;
     magnitude = value < 0 ? -value : value;
-    if (magnitude <= (int32_t)axis->deadzone)
-        return 0;
+    if (magnitude <= (int32_t)axis->deadzone) return 0;
     magnitude = ((magnitude - (int32_t)axis->deadzone) * (int32_t)axis->scale) / 1000;
     value = value < 0 ? -magnitude : magnitude;
-    if (value < -128)
-        value = -128;
-    if (value > 127)
-        value = 127;
+    if (value < -128) value = -128;
+    if (value > 127) value = 127;
     return (int8_t)value;
 }
 
@@ -446,8 +414,7 @@ static uint8_t trigger_value(uint16_t offset, const uint8_t *report)
 {
     uint32_t value;
 
-    if (offset == HIDPAD_ABSENT || report[offset] <= 26)
-        return 0;
+    if (offset == HIDPAD_ABSENT || report[offset] <= 26) return 0;
     value = ((uint32_t)report[offset] - 26u) * 111u / 100u;
     return (uint8_t)(value > 255u ? 255u : value);
 }
@@ -457,10 +424,8 @@ int hidpad_decode(const hidpad_mapping *m, const uint8_t *report, uint32_t bytes
     uint16_t buttons = 0;
     int left, right;
 
-    if (!report || !out || !hidpad_valid(m) || bytes < m->report_bytes || bytes > HIDPAD_REPORT_MAX)
-        return 0;
-    if (m->multi_in && report[0] != m->multi_value)
-        return 0;
+    if (!report || !out || !hidpad_valid(m) || bytes < m->report_bytes || bytes > HIDPAD_REPORT_MAX) return 0;
+    if (m->multi_in && report[0] != m->multi_value) return 0;
     if (pressed(m, HIDPAD_A, report)) buttons |= HIDPAD_PAD_A;
     if (pressed(m, HIDPAD_B, report)) buttons |= HIDPAD_PAD_B;
     if (pressed(m, HIDPAD_X, report)) buttons |= HIDPAD_PAD_X;
@@ -511,8 +476,7 @@ const hidpad_builtin *hidpad_find_builtin(uint32_t vid_pid)
     size_t i;
 
     for (i = 0; i < hidpad_builtin_count; i++)
-        if (hidpad_builtins[i].vid_pid == vid_pid)
-            return &hidpad_builtins[i];
+        if (hidpad_builtins[i].vid_pid == vid_pid) return &hidpad_builtins[i];
     return NULL;
 }
 

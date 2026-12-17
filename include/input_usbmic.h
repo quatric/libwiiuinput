@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 /* Errors.  USB-level failures are returned as-is (always negative). */
-#define UM_OK        0
+#define UM_OK       0
 #define UM_ENODEV   -1
 #define UM_EINVAL   -2
 #define UM_ESTATE   -3
@@ -29,17 +29,17 @@ extern "C" {
 #define UM_ENOTSUP  -8
 
 typedef struct {
-	uint16_t vid, pid;
-	char name[48];      /* product string, or "VID:PID" without one */
-	uint32_t rate;           /* samples per second, as delivered by UM_Read */
-	uint8_t channels;        /* channels the device sends (folded to mono) */
-	uint8_t bits;            /* bits per sample the device sends */
-	uint8_t interface, alt;  /* the streaming interface in use */
-	uint8_t endpoint;
-	uint16_t max_packet;
-	bool has_volume;
-	bool has_mute;
-	int16_t vol_min, vol_max, vol_cur; /* 1/256 dB, as the device reports */
+    uint16_t vid, pid;
+    char name[48];          /* product string, or "VID:PID" without one */
+    uint32_t rate;          /* samples per second, as delivered by UM_Read */
+    uint8_t channels;       /* channels the device sends (folded to mono) */
+    uint8_t bits;           /* bits per sample the device sends */
+    uint8_t interface, alt; /* the streaming interface in use */
+    uint8_t endpoint;
+    uint16_t max_packet;
+    bool has_volume;
+    bool has_mute;
+    int16_t vol_min, vol_max, vol_cur; /* 1/256 dB, as the device reports */
 } um_info;
 
 /* Where the device scan and errors go, e.g. UM_SetLog(printf). */
@@ -76,10 +76,10 @@ int32_t UM_SetMute(bool mute);
 #define UM_ISO_PACKETS 8
 
 typedef struct {
-	uint32_t calls, errors, samples, empty_packets;
-	int32_t last_ret;
-	uint16_t last_sizes[UM_ISO_PACKETS];
-	bool sizes_rewritten; /* kept for libwiiinput's callers: always true here */
+    uint32_t calls, errors, samples, empty_packets;
+    int32_t last_ret;
+    uint16_t last_sizes[UM_ISO_PACKETS];
+    bool sizes_rewritten; /* kept for libwiiinput's callers: always true here */
 } um_stats;
 
 void UM_GetStats(um_stats *out);

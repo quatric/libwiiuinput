@@ -21,11 +21,11 @@
 extern "C" {
 #endif
 
-#define DM_OK       0
-#define DM_ENODEV  -1
-#define DM_EINVAL  -2
-#define DM_ESTATE  -3
-#define DM_ENOMEM  -5
+#define DM_OK     0
+#define DM_ENODEV -1
+#define DM_EINVAL -2
+#define DM_ESTATE -3
+#define DM_ENOMEM -5
 
 /* Where errors go, e.g. DM_SetLog(printf). */
 void DM_SetLog(int (*print)(const char *fmt, ...));
@@ -33,7 +33,7 @@ void DM_SetLog(int (*print)(const char *fmt, ...));
 /* Opens the microphone of GamePad `gamepad` (0, or 1 for a second one). */
 int32_t DM_Open(int gamepad);
 int32_t DM_Close(void);
-bool    DM_IsOpen(void);
+bool DM_IsOpen(void);
 
 /* Samples per second. */
 uint32_t DM_Rate(void);
