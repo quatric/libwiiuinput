@@ -257,3 +257,7 @@ GPL-3.0-or-later, which combines with the AGPL-3.0. The controller layouts in
 
 - Email: quatricsoftware@gmail.com
 - Discord: https://discord.gg/GDsUqK498S
+
+---
+
+More open-source projects from [quatric software](https://quatricsoftware.com/).
