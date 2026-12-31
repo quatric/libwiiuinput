@@ -399,6 +399,8 @@ int prn_ipp_parse(const uint8_t *buf, size_t len, PRN_Printer *p, int *status) {
 				p->formats |= PRN_FMT_URF;
 			else if (IS("application/vnd.hp-PCL") || IS("application/PCL") || IS("application/vnd.hp-pcl"))
 				p->formats |= PRN_FMT_PCL;
+			else if (IS("application/pdf"))
+				p->formats |= PRN_FMT_PDF;
 		} else if (!strcmp(name, "color-supported") && tag == 0x22 && vl == 1) {
 			p->color = v[0] != 0;
 		} else if (!strcmp(name, "printer-make-and-model")) {

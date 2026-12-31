@@ -24,6 +24,7 @@ extern "C" {
 #define PRN_FMT_PWG 1 /* image/pwg-raster over IPP */
 #define PRN_FMT_URF 2 /* image/urf over IPP */
 #define PRN_FMT_PCL 4 /* PCL on raw port 9100 */
+#define PRN_FMT_PDF 8 /* takes PDF files as they are, for PRN_SendFile */
 
 #define PRN_MONO 0
 #define PRN_COLOR 1
@@ -141,6 +142,15 @@ int PRN_DialogPrint(PRN_Dialog *d, PRN_PageFn row, void *user);
 
 /* What went wrong, for a message box. */
 const char *PRN_ErrorText(int err);
+
+/* Reads up to cap bytes; returns how many, 0 at the end, negative to abort. */
+typedef int (*PRN_ReadFn)(void *user, void *buf, int cap);
+
+/*
+ * Sends a file the printer understands itself, such as "application/pdf" to
+ * one with PRN_FMT_PDF, over IPP.
+ */
+int PRN_SendFile(const PRN_Printer *p, const PRN_Options *o, const char *mime, PRN_ReadFn read, void *user);
 
 /* IPP status code of the last reply (0 is success). */
 int PRN_LastStatus(void);

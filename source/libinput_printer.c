@@ -366,6 +366,45 @@ int PRN_PrintPages(const PRN_Printer *p, const PRN_Options *o, int pages, PRN_Pa
 	}
 }
 
+int PRN_SendFile(const PRN_Printer *p, const PRN_Options *o, const char *mime, PRN_ReadFn read, void *user) {
+	uint8_t req[512], *buf;
+	PRN_Printer copy;
+	size_t n;
+	int s, err, got = 0;
+	if (!p || !o || !mime || !read)
+		return PRN_ERR_ARG;
+	copy = *p;
+	n = prn_ipp_print_job(req, sizeof(req), p, mime, o->color == PRN_COLOR, o->copies);
+	if (!n)
+		return PRN_ERR_ARG;
+	buf = malloc(4096);
+	if (!buf)
+		return PRN_ERR_MEM;
+	last_status = 0;
+	err = http_post(p, &s);
+	if (err) {
+		free(buf);
+		return err;
+	}
+	if (chunk_sink(&s, req, n))
+		err = PRN_ERR_NET;
+	while (!err && (got = read(user, buf, 4096)) > 0)
+		if (chunk_sink(&s, buf, got))
+			err = PRN_ERR_NET;
+	if (!err && got < 0)
+		err = PRN_ERR_RENDER;
+	if (!err && send_all(s, "0\r\n\r\n", 5))
+		err = PRN_ERR_NET;
+	if (!err || err == PRN_ERR_NET) {
+		int r = http_reply(s, &copy);
+		if (!err || r == PRN_ERR_REFUSED)
+			err = r;
+	}
+	sk_close(s);
+	free(buf);
+	return err;
+}
+
 typedef struct {
 	const uint8_t *rgb;
 	int w, h, x0, y0, dw, dh;
