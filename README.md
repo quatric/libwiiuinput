@@ -242,6 +242,31 @@ git submodule add https://github.com/quatric/libwiiuinput.git libwiiuinput
 Builds cleanly with wut and the test program links. A Wacom Intuos S and the uDraw have been read on
 a Wii U; the Classic Controller register reading and generic USB pads are still to be confirmed.
 
+## Printing
+
+`input_printer.h` prints to a network printer, in black and white or color.
+A wut app's network is already up; the calls block.
+
+```c
+PRN_Printer p[4];
+if (PRN_Discover(p, 4, 4000) > 0 && PRN_Query(&p[0]) == PRN_OK) {
+	PRN_Options o = { .color = PRN_COLOR, .paper = PRN_LETTER };
+	PRN_PrintImage(&p[0], &o, rgb, width, height);
+}
+```
+
+`PRN_Print` takes a callback that renders the page a row at a time, so a full
+300 dpi sheet needs only a few kilobytes. Jobs go over IPP as PWG or Apple
+raster (IPP Everywhere and AirPrint printers), or as PCL to port 9100 (set
+`o.format = PRN_FMT_PCL`, for older lasers). A printer that reports no color
+gets a gray page. `PRN_Init(&p, "192.0.2.10")` skips discovery.
+
+For a printer selector with settings (color or black and white, paper, copies,
+pages), `PRN_Dialog` holds the logic and the app only draws the lines.
+
+To test: `make test` (on the PC), and `make print_cli` for the same code as a
+command line tool.
+
 ## License
 
 AGPL-3.0, see `LICENSE`, like libwiiinput. The files taken from RiftWii through libwiiinput

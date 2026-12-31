@@ -56,8 +56,8 @@ SRCS    := $(wildcard source/*.c)
 BUILD   := build/$(WITH_GCADAPTER)$(WITH_HIDPADS)$(WITH_TABLET)$(WITH_MIC)$(if $(FIRM_FILE),f)
 OBJS    := $(patsubst source/%.c,$(BUILD)/%.o,$(SRCS))
 LIB     := lib/libinput-wiiu.a
-PUBLIC  := include/input_wiiu.h include/input_tablet.h include/input_wiispeak.h include/input_usbmic.h include/input_drcmic.h
-HEADERS := source/libinput_internal.h source/libinput_hid.h source/libinput_hidparse.h source/libinput_uhs.h $(PUBLIC)
+PUBLIC  := include/input_wiiu.h include/input_tablet.h include/input_wiispeak.h include/input_usbmic.h include/input_drcmic.h include/input_printer.h
+HEADERS := source/libinput_internal.h source/libinput_hid.h source/libinput_hidparse.h source/libinput_uhs.h source/libinput_printer_enc.h $(PUBLIC)
 
 all: $(LIB)
 
@@ -90,6 +90,11 @@ install: $(LIB)
 padtest: $(LIB)
 	@$(MAKE) --no-print-directory -C example/padtest
 
+# the printing code as a command line tool, on the PC
+print_cli:
+	@mkdir -p build-test
+	cc -O2 -Wall -Wextra -Iinclude -Isource tools/print_cli.c source/libinput_printer.c source/libinput_printer_enc.c -o build-test/print_cli
+
 clean:
 	rm -rf build lib build-test
 	@$(MAKE) --no-print-directory -C example/padtest clean
@@ -97,6 +102,8 @@ clean:
 # host test of the controller.ini reader (no devkitPro needed)
 test:
 	@mkdir -p build-test
+	cc -Wall -Wextra -fsanitize=address,undefined -Iinclude -Isource tests/print_test.c source/libinput_printer_enc.c source/libinput_printer.c source/libinput_printer_dialog.c -o build-test/print_test
+	build-test/print_test
 	cc -DHAVE_HIDPADS -Wall -Wextra -fsanitize=address,undefined -Isource tests/hid_test.c source/libinput_hid.c source/libinput_hidpads_data.c -o build-test/hid_test
 	build-test/hid_test
 
