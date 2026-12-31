@@ -23,6 +23,21 @@ WITH_TABLET    ?= 1
 # Microphones: the Wii Speak, USB microphones and the GamePad's
 # (input_wiispeak.h, input_usbmic.h, input_drcmic.h)
 WITH_MIC       ?= 1
+# The Logitech Speed Force Wireless wheel for Wii
+WITH_WHEEL     ?= 1
+# Drawsome, guitar, drums and other Wii Remote accessories (input_ext.h)
+WITH_EXTENSIONS ?= 1
+# The Skylanders portal and the Disney Infinity base (input_toys.h)
+WITH_TOYS      ?= 1
+ifeq ($(WITH_WHEEL),1)
+ CFLAGS += -DHAVE_WHEEL
+endif
+ifeq ($(WITH_EXTENSIONS),1)
+ CFLAGS += -DHAVE_EXTENSIONS
+endif
+ifeq ($(WITH_TOYS),1)
+ CFLAGS += -DHAVE_TOYS
+endif
 ifeq ($(WITH_GCADAPTER),1)
  CFLAGS += -DHAVE_GCADAPTER
 endif
@@ -53,11 +68,11 @@ endif
 
 SRCS    := $(wildcard source/*.c)
 # one folder of objects for each set of options, so switching them rebuilds
-BUILD   := build/$(WITH_GCADAPTER)$(WITH_HIDPADS)$(WITH_TABLET)$(WITH_MIC)$(if $(FIRM_FILE),f)
+BUILD   := build/$(WITH_GCADAPTER)$(WITH_HIDPADS)$(WITH_TABLET)$(WITH_MIC)$(WITH_WHEEL)$(WITH_EXTENSIONS)$(WITH_TOYS)$(if $(FIRM_FILE),f)
 OBJS    := $(patsubst source/%.c,$(BUILD)/%.o,$(SRCS))
 LIB     := lib/libinput-wiiu.a
-PUBLIC  := include/input_wiiu.h include/input_tablet.h include/input_wiispeak.h include/input_usbmic.h include/input_drcmic.h
-HEADERS := source/libinput_internal.h source/libinput_hid.h source/libinput_hidparse.h source/libinput_uhs.h $(PUBLIC)
+PUBLIC  := include/input_wiiu.h include/input_tablet.h include/input_wiispeak.h include/input_usbmic.h include/input_drcmic.h include/input_ext.h include/input_toys.h
+HEADERS := source/libinput_internal.h source/libinput_hid.h source/libinput_hidparse.h source/libinput_uhs.h source/libinput_ext_proto.h source/libinput_toys_proto.h source/libinput_wheel_proto.h $(PUBLIC)
 
 all: $(LIB)
 
@@ -99,5 +114,11 @@ test:
 	@mkdir -p build-test
 	cc -DHAVE_HIDPADS -Wall -Wextra -fsanitize=address,undefined -Isource tests/hid_test.c source/libinput_hid.c source/libinput_hidpads_data.c -o build-test/hid_test
 	build-test/hid_test
+	cc -Wall -Wextra -fsanitize=address,undefined -Isource tests/wheel_test.c source/libinput_wheel_proto.c -o build-test/wheel_test
+	build-test/wheel_test
+	cc -Wall -Wextra -fsanitize=address,undefined -Iinclude -Isource tests/ext_test.c source/libinput_ext_proto.c -o build-test/ext_test
+	build-test/ext_test
+	cc -Wall -Wextra -fsanitize=address,undefined -Iinclude -Isource tests/toys_test.c source/libinput_toys_proto.c -o build-test/toys_test
+	build-test/toys_test
 
 .PHONY: all install clean test padtest firmware FORCE

@@ -497,7 +497,8 @@ static void read_remote(int ch, float dt)
 
     c->prev_core = core_raw;
 
-    if (s->extensionType == WPAD_EXT_CLASSIC || s->extensionType == WPAD_EXT_MPLUS_CLASSIC) {
+    if ((s->extensionType == WPAD_EXT_CLASSIC || s->extensionType == WPAD_EXT_MPLUS_CLASSIC) &&
+        !inpw_extension_on(ch)) {
         classic = true;
         ext_raw = s->classic.hold;
         dbg->classic_kpad = ext_raw;
@@ -509,7 +510,7 @@ static void read_remote(int ch, float dt)
         cl_tr[1] = clampf(s->classic.rightTrigger, 0, 1);
         dbg->classic_from = 'K';
     }
-    if ((probe == WPAD_EXT_CLASSIC || probe == WPAD_EXT_MPLUS_CLASSIC) && !dbg->udraw) {
+    if ((probe == WPAD_EXT_CLASSIC || probe == WPAD_EXT_MPLUS_CLASSIC) && !dbg->udraw && !inpw_extension_on(ch)) {
         uint32_t wb = 0;
         float wst[4], wtr[2];
         if (wpad_classic(ch, &wb, wst, wtr)) {

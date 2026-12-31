@@ -46,11 +46,7 @@
 #define GCAD_RECAL_MS       3000 /* X+Y+Start held this long takes a new centre */
 #define GCAD_ORIGIN_WAIT_MS 500  /* no reading at rest this long: the middle is the centre */
 
-#define HID_REPORT_INPUT    1
-#define HID_REPORT_OUTPUT   2
-#define HID_REPORT_FEATURE  3
-
-enum { K_NONE, K_MOUSE, K_GCAD, K_PAD, K_PROBE };
+enum { K_NONE, K_MOUSE, K_GCAD, K_PAD, K_PROBE, K_EXTRA };
 
 #define HID_DT_REPORT 0x22
 #define RDESC_BYTES   1024
@@ -84,6 +80,10 @@ typedef struct {
     uint8_t *rx, *tx; /* kept until shutdown: a cancelled transfer may still land in them */
     volatile bool tx_busy, rx_busy;
     int fails;
+
+    /* K_EXTRA: which of libinput_extras.c's, and its interrupt OUT size */
+    int extra;
+    uint16_t tx_max;
 
     /* mouse */
     uint8_t mbuttons;
@@ -565,6 +565,12 @@ static void on_read(uint32_t handle, int32_t error, uint8_t *buffer, uint32_t by
                     if (bytes >= 4) m_wheel += (int8_t)s->rx[3];
                 }
                 break;
+#if defined(HAVE_WHEEL) || defined(HAVE_TOYS)
+            case K_EXTRA:
+                inpw_extra_report(s->extra, s->rx, bytes ? bytes : s->rx_size);
+                used = true;
+                break;
+#endif
             case K_GCAD:
                 if (bytes >= GCAD_REPORT && s->rx[0] == 0x21) {
                     memcpy(s->raw, s->rx + 1, sizeof(s->raw));
@@ -925,6 +931,113 @@ static int32_t attach_pad(HIDDevice *d, int idx)
 }
 #endif
 
+#if defined(HAVE_WHEEL) || defined(HAVE_TOYS)
+/* One of each: the first interface offered. */
+static int32_t attach_extra(HIDDevice *d, int idx, int which)
+{
+    slot_t *s;
+
+    lock_take();
+    for (int i = 0; i < MAX_SLOTS; i++)
+        if (slots[i].kind == K_EXTRA && slots[i].extra == which) {
+            lock_give();
+            return UNCLAIMED;
+        }
+    s = take_slot(idx, K_EXTRA, d);
+    s->extra = which;
+    s->tx_max = d->maxPacketSizeTx;
+    lock_give();
+    arm_read(idx);
+    return CLAIMED;
+}
+
+/* The slot holding one of them, or -1; the caller holds `lock`. */
+static int extra_slot(int which)
+{
+    for (int i = 0; i < MAX_SLOTS; i++)
+        if (slots[i].kind == K_EXTRA && slots[i].extra == which) return i;
+    return -1;
+}
+
+bool inpw_hid_extra_get(int which, uint32_t *gen, bool *idle)
+{
+    int i;
+
+    lock_take();
+    i = extra_slot(which);
+    if (i >= 0) {
+        *gen = slots[i].gen;
+        *idle = !slots[i].tx_busy;
+        /* a read that could not be queued is tried again */
+    }
+    lock_give();
+    if (i >= 0) arm_read(i);
+    return i >= 0;
+}
+
+bool inpw_hid_extra_write(int which, int type, const uint8_t *data, uint32_t bytes)
+{
+    slot_t *s;
+    uint32_t handle;
+    uint16_t tx_max;
+    void *ctx;
+    int i;
+    int32_t ret;
+
+    lock_take();
+    i = extra_slot(which);
+    if (i < 0 || slots[i].tx_busy || bytes > BUF_BYTES) {
+        lock_give();
+        return false;
+    }
+    s = &slots[i];
+    s->tx_busy = true;
+    handle = s->handle;
+    tx_max = s->tx_max;
+    ctx = ctx_of(i, s->gen);
+    memcpy(s->tx, data, bytes);
+    lock_give();
+
+    if (!type && tx_max)
+        ret = HIDWrite(handle, s->tx, bytes, on_write, ctx);
+    else
+        ret = HIDSetReport(handle, type ? type : HID_REPORT_OUTPUT, 0, s->tx, bytes, on_write, ctx);
+    if (ret < 0) {
+        lock_take();
+        if (slot_of(ctx, handle)) s->tx_busy = false;
+        lock_give();
+    }
+    return ret >= 0;
+}
+
+/* Sent synchronously at shutdown, from a buffer of its own: the slot's may
+ * still be going out. */
+static void stop_extra(slot_t *s)
+{
+    static uint8_t buf[0x40] __attribute__((aligned(0x40)));
+    uint8_t out[2][7];
+    int n = inpw_extra_farewell(s->extra, out);
+
+    for (int i = 0; i < n; i++) {
+        memcpy(buf, out[i], sizeof(out[i]));
+        if (s->tx_max)
+            HIDWrite(s->handle, buf, sizeof(out[i]), NULL, NULL);
+        else
+            HIDSetReport(s->handle, HID_REPORT_OUTPUT, 0, buf, sizeof(out[i]), NULL, NULL);
+    }
+}
+#endif
+
+void inpw_hid_lock(void)
+{
+    lock_take();
+}
+
+void inpw_hid_unlock(void)
+{
+    lock_give();
+}
+
 static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
 {
     int idx;
@@ -980,6 +1093,14 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
         seen_note(d, taken ? "second GC adapter" : "GC adapter");
         return taken ? UNCLAIMED : attach_gcad(d, idx);
     }
+#if defined(HAVE_WHEEL) || defined(HAVE_TOYS)
+    /* Before the pads: the wheel would otherwise be read as a generic one. */
+    int which = inpw_extra_match(d->vid, d->pid);
+    if (which >= 0) {
+        seen_note(d, "wheel or figure reader");
+        if (attach_extra(d, idx, which) == CLAIMED) return CLAIMED;
+    }
+#endif
 #ifdef HAVE_HIDPADS
     /* A pad's layout before the mouse: some pads have a boot interface. */
     if (want_pads) {
@@ -998,7 +1119,7 @@ static int32_t on_attach(HIDClient *c, HIDDevice *d, HIDAttachEvent event)
 
 /* ---- Main thread -------------------------------------------------------- */
 
-int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
+int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads, bool extras)
 {
     if (client_added) return 0;
 
@@ -1015,7 +1136,10 @@ int32_t inpw_hid_init(bool mouse, bool gcadapter, bool hidpads)
     (void)hidpads;
     want_pads = false;
 #endif
-    if (!want_mouse && !want_gcad && !want_pads) return 0;
+#if !defined(HAVE_WHEEL) && !defined(HAVE_TOYS)
+    extras = false;
+#endif
+    if (!want_mouse && !want_gcad && !want_pads && !extras) return 0;
 
     OSInitSpinLock(&lock);
     m_dx = m_dy = m_wheel = 0;
@@ -1077,6 +1201,10 @@ void inpw_hid_shutdown(void)
 
     for (int i = 0; i < MAX_SLOTS; i++)
         if (slots[i].kind != K_NONE && !slots[i].tx_busy) stop_rumble(&slots[i]);
+#if defined(HAVE_WHEEL) || defined(HAVE_TOYS)
+    for (int i = 0; i < MAX_SLOTS; i++)
+        if (slots[i].kind == K_EXTRA) stop_extra(&slots[i]);
+#endif
 
     HIDDelClient(&client);
     if (hid_setup) HIDTeardown();
@@ -1210,6 +1338,9 @@ static void pump_gcad(int idx)
 void inpw_hid_update(void)
 {
     if (!client_added) return;
+#if defined(HAVE_WHEEL) || defined(HAVE_TOYS)
+    inpw_extra_update();
+#endif
     for (int i = 0; i < MAX_SLOTS; i++) {
         switch (slots[i].kind) {
         case K_GCAD:

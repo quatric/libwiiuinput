@@ -242,6 +242,22 @@ git submodule add https://github.com/quatric/libwiiuinput.git libwiiuinput
 Builds cleanly with wut and the test program links. A Wacom Intuos S and the uDraw have been read on
 a Wii U; the Classic Controller register reading and generic USB pads are still to be confirmed.
 
+## The Wii wheel, more accessories and the figure readers
+
+Built in by default (`WITH_WHEEL`, `WITH_EXTENSIONS`, `WITH_TOYS`):
+
+- **Logitech Speed Force Wireless**, the Wii racing wheel (USB receiver 046d:c29c):
+  `INPUT_WheelState` gives the steering, both pedals and the raw button bits; `INPUT_WheelForce` and
+  `INPUT_WheelAutocenter` drive the force feedback. It does not feed `INPUT_ButtonsHeld`.
+- **Wii Remote accessories:** `INPUT_ExtensionState(chan, &e)` reads Ubisoft's Drawsome tablet, the
+  Guitar Hero guitar, drums, DJ Hero turntable, Taiko drum and the Densha de GO! Shinkansen
+  controller (`input_ext.h`).
+- **Skylanders portal and Disney Infinity base:** `input_toys.h` says which figures are on them,
+  lights them and reads a Skylander's blocks. Nothing is written to a figure.
+
+**None of this has been tried on real hardware.** The layouts are the ones the Linux drivers and the
+Dolphin emulator give these devices. `example/padtest` shows what they send.
+
 ## License
 
 AGPL-3.0, see `LICENSE`, like libwiiinput. The files taken from RiftWii through libwiiinput

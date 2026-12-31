@@ -526,6 +526,26 @@ static void draw(void)
     }
     /* The last rows take turns: the USB devices, then the log, 4 s each. */
     row = 21;
+    {
+        /* The wheel, the figure readers and the other accessories. A and B
+         * push the wheel one way or the other. */
+        static const char *const ext_names[] = {"-", "Drawsome", "guitar", "drums", "turntable", "Taiko", "train"};
+        input_wheel wheel;
+        input_extension ext;
+        uint32_t held = INPUT_ButtonsHeld();
+        INPUT_WheelForce(held & WPAD_BUTTON_A ? 64 : held & WPAD_BUTTON_B ? -64 : 0);
+        if (INPUT_WheelState(&wheel))
+            text(row++, 0, "Wheel %4d accel %3u brake %3u buttons %03x flags %x", wheel.steering, wheel.accelerator,
+                 wheel.brake, wheel.buttons, wheel.flags);
+        for (int ch = 0; ch < 4; ch++)
+            if (INPUT_ExtensionState(ch, &ext))
+                text(row++, 0, "Ext %d %s btn %03x stick %d,%d pen %u,%u %u wh %u bar %u hit %03x tbl %d,%d %02x/%02x",
+                     ch + 1, ext_names[ext.type], ext.buttons, ext.stick_x, ext.stick_y, ext.pen_x, ext.pen_y,
+                     ext.pressure, ext.whammy, ext.touch_bar, ext.hit_pad, ext.left_table, ext.right_table, ext.brake,
+                     ext.power);
+        if (INPUT_PortalConnected()) text(row++, 0, "Portal figures %04x", INPUT_PortalFigures());
+        if (INPUT_BaseConnected()) text(row++, 0, "Infinity base figures %d", INPUT_BaseFigures(NULL, 0));
+    }
     int nusb = INPUT_USBDeviceCount();
     if (nusb > 0 && (OSTicksToMilliseconds(OSGetSystemTime()) / 4000) % 2 == 0) {
         char line[112];
@@ -586,6 +606,8 @@ int main(int argc, char **argv)
     INPUT_GCAdapterSetLog(log_print);
     INPUT_HIDPadSetLog(log_print);
     TB_SetLog(log_print);
+    INPUT_WheelSetLog(log_print);
+    INPUT_ToysSetLog(log_print);
     INPUT_Init();
     TB_Init();
     INPUT_SetScreenSize(TV_W, TV_H);

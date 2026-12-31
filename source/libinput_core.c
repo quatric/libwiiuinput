@@ -35,7 +35,13 @@ int32_t INPUT_InitEx(uint32_t flags)
      * controllers. The keyboard library goes first, so it sees keyboards
      * before the HID client is offered them (and leaves them alone). */
     if (!(flags & INPUT_INIT_NO_KEYBOARD)) inpw_keyboard_init();
-    inpw_hid_init(!(flags & INPUT_INIT_NO_MOUSE), !(flags & INPUT_INIT_NO_GCADAPTER), !(flags & INPUT_INIT_NO_HIDPADS));
+    bool extras = false;
+#if defined(HAVE_WHEEL) || defined(HAVE_TOYS)
+    inpw_extra_init(!(flags & INPUT_INIT_NO_WHEEL), !(flags & INPUT_INIT_NO_TOYS));
+    extras = !(flags & INPUT_INIT_NO_WHEEL) || !(flags & INPUT_INIT_NO_TOYS);
+#endif
+    inpw_hid_init(!(flags & INPUT_INIT_NO_MOUSE), !(flags & INPUT_INIT_NO_GCADAPTER), !(flags & INPUT_INIT_NO_HIDPADS),
+                  extras);
 
     initialized = true;
     return 0;

@@ -22,6 +22,7 @@
 #include <padscore/wpad.h>
 
 #include "libinput_internal.h"
+#include "libinput_ext_proto.h"
 
 #include "input_tablet.h"
 
@@ -48,7 +49,7 @@ typedef struct {
 
 static const uint8_t udraw_id[6] = {0xff, 0x00, 0xa4, 0x20, 0x01, 0x12};
 
-enum { K_NONE, K_UDRAW, K_CLASSIC };
+enum { K_NONE, K_UDRAW, K_CLASSIC, K_OTHER };
 
 /* A Classic Controller, Classic Controller Pro, or the NES / SNES Classic
  * Mini pads: a4 20 at 0xFC, type 01 at 0xFF. 0xFE is the data format. */
@@ -56,6 +57,9 @@ static int ext_kind(const uint8_t id[6])
 {
     if (memcmp(id, udraw_id, 6) == 0) return K_UDRAW;
     if (id[2] == 0xa4 && id[3] == 0x20 && id[5] == 0x01) return K_CLASSIC;
+#ifdef HAVE_EXTENSIONS
+    if (ext_identify(id) != INPUT_EXT_NONE) return K_OTHER;
+#endif
     return K_NONE;
 }
 
@@ -99,6 +103,7 @@ static void on_read(WPADChan chan, WPADError status)
             ud[chan].attached = ud[chan].kind != K_NONE;
             if (ud[chan].attached) {
                 ud[chan].head = ud[chan].tail = 0;
+                ud[chan].latest.time = 0; /* no reading of this one yet */
                 ud[chan].last = inpw_now_ms();
             }
         } else {
@@ -118,6 +123,17 @@ static void on_read(WPADChan chan, WPADError status)
     }
     ud[chan].pending = U_NONE;
     lock_give();
+}
+
+/* How much of the registers a reading takes: a Classic in format 3 has eight
+ * data bytes, and so does a Shinkansen controller. */
+static uint32_t data_bytes(int ch)
+{
+    if (ud[ch].kind == K_CLASSIC) return 8;
+#ifdef HAVE_EXTENSIONS
+    if (ud[ch].kind == K_OTHER && ext_identify(ud[ch].id) == INPUT_EXT_SHINKANSEN) return 8;
+#endif
+    return 6;
 }
 
 /* Extensions with nothing to read here. A Classic is read: the system's
@@ -161,8 +177,8 @@ void inpw_udraw_update(void)
         lock_give();
 
         if (want == U_NONE) continue;
-        /* the ID is six bytes; a Classic in format 3 has eight data bytes */
-        if (WPADReadExtReg((WPADChan)ch, ud[ch].buf, want == U_DATA && ud[ch].kind == K_CLASSIC ? 8 : 6,
+        /* the ID is six bytes */
+        if (WPADReadExtReg((WPADChan)ch, ud[ch].buf, want == U_DATA ? data_bytes(ch) : 6,
                            WPAD_PERIPHERAL_SPACE_EXTENSION, want == U_ID ? 0xFA : 0x00, on_read) != WPAD_ERROR_NONE) {
             lock_take();
             ud[ch].pending = U_NONE;
@@ -172,6 +188,27 @@ void inpw_udraw_update(void)
     }
 }
 
+#ifdef HAVE_EXTENSIONS
+bool INPUT_ExtensionState(int ch, input_extension *out)
+{
+    uint8_t b[8], id[6];
+    bool ok;
+
+    if (ch < 0 || ch >= CHANNELS || !lock_ready) return false;
+    lock_take();
+    ok = ud[ch].attached && ud[ch].kind == K_OTHER && ud[ch].latest.time && inpw_now_ms() - ud[ch].last <= STALE_MS;
+    memcpy(b, ud[ch].latest.b, 8);
+    memcpy(id, ud[ch].id, 6);
+    lock_give();
+    if (!ok) return false;
+    if (out) {
+        input_ext_type type = ext_identify(id);
+        ext_decode(type, b, type == INPUT_EXT_SHINKANSEN ? 8 : 6, out);
+    }
+    return true;
+}
+#endif
+
 static __attribute__((unused)) bool fresh(int ch)
 {
     return ud[ch].attached && ud[ch].kind == K_UDRAW && inpw_now_ms() - ud[ch].last <= STALE_MS;
@@ -180,6 +217,11 @@ static __attribute__((unused)) bool fresh(int ch)
 bool inpw_udraw_on(int ch)
 {
     return ch >= 0 && ch < CHANNELS && ud[ch].attached && ud[ch].kind == K_UDRAW;
+}
+
+bool inpw_extension_on(int ch)
+{
+    return ch >= 0 && ch < CHANNELS && ud[ch].attached && ud[ch].kind == K_OTHER;
 }
 
 /* Sticks from the Classic's raw units: centre and half-range. */
