@@ -14,6 +14,11 @@
 #define sk_recv(s, d, n) net_recv((s), (d), (n), 0)
 #define sk_close(s) net_close(s)
 
+/* devkitPro's libogc has net_poll but no names for its events */
+#ifndef POLLIN
+#define POLLIN 0x0001
+#endif
+
 static int sk_wait(int s, int ms) {
 	struct pollsd sd = { s, POLLIN, 0 };
 	return net_poll(&sd, 1, ms) > 0;
